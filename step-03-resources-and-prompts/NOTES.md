@@ -49,8 +49,6 @@ All four tools remain available in `tools/list`:
 
 `list_notes` and `get_note` include the note ID, customer, creation time, and full note text in readable `content` as well as their existing machine-readable `structuredContent`. For list results, text includes every note on the returned page and whether pagination is complete; if another page exists, it also includes the next cursor. The schemas and structured result shapes were not changed. This intentional duplication helps clients that mainly show or pass text to the model while preserving structured data for clients that use it. The trade-off is longer tool responses, particularly for full pages.
 
-The initial Claude.ai test before this compatibility change showed only short summaries in the transcript. The later manual report, after deployment of this change, confirmed that `list_notes` and `get_note` returned the note details. The older result and the newer result describe different deployed code.
-
 ### `summarize_notes` prompt
 
 The server registers one prompt named `summarize_notes`; `prompts/list` advertises it and `prompts/get` renders its message. The `tag` argument is optional, limited to a topic hint, and must not be treated as a stored note tag or filter.
@@ -112,31 +110,31 @@ MCP Inspector connected through Streamable HTTP. The completion report records s
 - `prompts/list` and `prompts/get`, with and without the optional `tag`
 - Reading the fictional Harbor Wholesale test note at `note://7a123ff3-7d44-46ba-8b59-e11eb1fd4180`
 
-The reported note contained the test text “Test note” and “This is a Step 03 test.” Its reported creation time was `2026-12-02T14:32:24.576Z`. Temporary test notes were deleted after checks.
+In my Inspector test, I read the fictional Harbor Wholesale note. It contained “Test note” and “This is a Step 03 test.” Its recorded creation time was `2026-12-02T14:32:24.576Z`. Temporary test notes were deleted after checks.
 
 After the response compatibility update was deployed, a separate live check again verified `tools/list`, template/resource/prompt listing, and prompt retrieval. A clearly fictional temporary note was created, retrieved through `get_note`, listed with note details in text and structured results, read through `resources/read`, and deleted. The deletion call succeeded; that particular follow-up did not separately poll `resources/list` after deletion. Earlier Inspector verification did confirm a temporary note URI disappeared after deletion, allowing for KV propagation.
 
 ### Claude.ai
 
-The user-reported manual run connected the remote server and used all four tools with fictional customer data. The later test after the text compatibility update reported that `list_notes` returned the note ID, customer, creation time, content, and pagination fields, and `get_note` returned the complete note details.
+I connected the remote server and used all four tools with fictional customer data. After the text compatibility update, `list_notes` returned the note ID, customer, creation time, content, and pagination fields, and `get_note` returned the complete note details.
 
-The report also says `summarize_notes` appeared in Claude.ai’s connector prompt options. A separate resource read was performed through `read_resource_link` for the Harbor Wholesale test note and returned its customer, creation time, and full content without calling `list_notes` or `get_note` for that read.
+I also found `summarize_notes` in Claude.ai’s connector prompt options. I read the Harbor Wholesale test note through `read_resource_link`; it returned the customer, creation time, and full content without calling `list_notes` or `get_note` for that read.
 
-Claude.ai did not provide a manual resource browser/attachment interface for this connector. That is a client UI limitation, not a server resource implementation failure: MCP Inspector verified the resource methods, and Claude.ai’s reported `read_resource_link` call shows a resource could still be read through the client’s resource-link action. The user reports that Claude Desktop showed the same behavior: the tools returned full details, `summarize_notes` was available in prompt options, and a resource could be read through a resource link, while manual resource browsing/attachment was unavailable.
+Claude.ai did not provide a manual resource browser/attachment interface for this connector. That is a client UI limitation, not a server resource implementation failure: MCP Inspector verified the resource methods, and I could still read a resource through Claude.ai’s `read_resource_link` action. I tested Claude Desktop and found the same behavior: the tools returned full details, `summarize_notes` was available in prompt options, and I could read a resource through a resource link, while manual resource browsing/attachment was unavailable.
 
 ### ChatGPT
 
-The user-reported manual run connected the server and successfully used the notes tools. The later report confirmed `list_notes` and `get_note` returned the full note details after the text compatibility change. ChatGPT produced a useful Harbor Wholesale summary from available notes data; this does not prove that it invoked the MCP prompt.
+I connected the server in ChatGPT and successfully used the notes tools. After the text compatibility change, `list_notes` and `get_note` returned the full note details. ChatGPT produced a useful Harbor Wholesale summary from available notes data; this does not prove that it invoked the MCP prompt.
 
-The report says the available ChatGPT connector actions did not expose `summarize_notes` as a selectable prompt and did not expose resource browsing or reading. ChatGPT did not claim that it had read the note resource. These are limitations of the tested client interface/account path, not evidence that the server methods are missing; Inspector verified the server-side prompt and resource methods.
+I did not find `summarize_notes` as a selectable prompt or resource browsing/reading in the ChatGPT connector actions I tested. ChatGPT did not claim that it had read the note resource. These are limitations of the tested client interface/account path, not evidence that the server methods are missing; Inspector verified the server-side prompt and resource methods.
 
 ### Client testing status
 
 | Client | Tools | Resources | Prompt | Evidence and limit |
 | --- | --- | --- | --- | --- |
-| Claude.ai | Reported working, including full text details after the compatibility update | Resource read link reported working; no manual browse/attach UI | Reported visible in prompt options | Manual results supplied by the user; not an automated client conformance test |
-| ChatGPT | Reported working, including full details | Not exposed through tested connector actions | Not exposed as a selectable prompt; summary came from available note data | Do not infer prompt invocation or resource reading from the summary |
-| Claude Desktop | Reported working, including full text details after the compatibility update | Resource read link reported working; no manual browse/attach UI | Reported visible in prompt options |
+| Claude.ai | I tested the tools; they returned full text details after the compatibility update | I read a resource link; no manual browse/attach UI | I found it in prompt options | My manual test; not an automated client conformance test |
+| ChatGPT | I tested the tools; they returned full details | I did not find these in the connector actions I tested | I did not find a selectable prompt; the summary came from available note data | Do not infer prompt invocation or resource reading from the summary |
+| Claude Desktop | I tested the tools; they returned full text details after the compatibility update | I read a resource link; no manual browse/attach UI | I found it in prompt options |
 | MCP Inspector | All four tool calls verified | Template/list/read verified | List/get verified with and without `tag` | Protocol-level fallback, independent of client UI |
 
 When a client shows tools but not resource or prompt controls, use MCP Inspector to distinguish missing client UI support from server-side protocol behavior.
@@ -159,7 +157,7 @@ For tools, use `--method tools/call --tool-name <name>` with repeated `--tool-ar
 
 ## Final status
 
-Step 03 is deployed and its automated tests, typecheck, Inspector protocol checks, and the reported Claude.ai, Claude Desktop, and ChatGPT tests are recorded above. The server-side resources and prompt work through MCP Inspector. Client interfaces differ: Claude.ai and Claude Desktop support a reported resource-link read but do not provide manual resource browsing/attachment; ChatGPT did not expose resource or prompt actions in the tested connector UI. Resource notifications are handler-local and do not provide cross-request push delivery. Global resource visibility and the lack of authentication are educational limitations; use fictional data only.
+Step 03 is deployed and its automated tests, typecheck, Inspector protocol checks, and my Claude.ai, Claude Desktop, and ChatGPT tests are recorded above. The server-side resources and prompt work through MCP Inspector. Client interfaces differ: I could read a resource link in Claude.ai and Claude Desktop, but neither provided manual resource browsing/attachment; I did not find resource or prompt actions in the ChatGPT connector UI I tested. Resource notifications are handler-local and do not provide cross-request push delivery. Global resource visibility and the lack of authentication are educational limitations; use fictional data only.
 
 ## Reflection
 
