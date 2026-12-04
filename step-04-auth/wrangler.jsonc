@@ -1,0 +1,37 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-04",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-03",
+	// Placeholder ID for local dev/tests only: wrangler and the Vitest plugin
+	// simulate KV in memory and never contact Cloudflare with this value.
+	// Before deploying, create the real namespace learn-mcp-step-04-notes
+	// and replace this id (see AGENTS.md, "Copying a step").
+	"kv_namespaces": [
+		{
+			"binding": "NOTES",
+			"id": "e93e73d117d74fef97d030ba87e7318f"
+		}
+	],
+	// Real D1 database for Better Auth (wrangler d1 create learn-mcp-step-04-auth).
+	// Local dev and tests simulate D1 in memory. Free plan: 10 D1 databases per
+	// account, see docs/costs-and-cleanup.md.
+	"d1_databases": [
+		{
+			"binding": "learn_mcp_step_04_auth",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "5b7f8b08-a804-43d9-9d6d-ee378182350c"
+		}
+	],
+	// Reject non-public addresses in every global fetch: a platform-enforced
+	// layer beneath the CIMD transport's own checks (no effect in local workerd).
+	"compatibility_flags": [
+		"global_fetch_strictly_public"
+	],
+	// Better Auth imports both "zod" and "zod/v4". Without this alias the
+	// bundle contains two copies of Zod's classes and the Worker stops at
+	// startup with "ZodLazy is not a constructor".
+	"alias": {
+		"zod/v4": "zod"
+	}
+}

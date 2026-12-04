@@ -1,0 +1,5 @@
+# Copy this file to .dev.vars and replace the placeholder.
+# Generate a real secret with: npx auth secret
+# For the deployed Worker, store the same kind of secret with:
+#   npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-me-with-a-random-secret
