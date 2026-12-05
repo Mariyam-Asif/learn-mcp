@@ -1,0 +1,105 @@
+import { readdir, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { createPostgresClient } from "../src/database";
+
+const migrationNamePattern = /^\d{3,}_[a-z0-9_-]+\.sql$/;
+
+export async function applyMigrations(
+  connectionString: string,
+  migrationsDirectory = resolve(process.cwd(), "db/migrations"),
+): Promise<string[]> {
+  const client = createPostgresClient(connectionString);
+  const appliedNow: string[] = [];
+
+  try {
+    await client.connect();
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.schema_migrations (
+        version text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+
+    let entries: string[];
+    try {
+      entries = await readdir(migrationsDirectory);
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+        return appliedNow;
+      }
+      throw error;
+    }
+
+    const migrations = entries.filter((entry) => entry.endsWith(".sql")).sort();
+    for (const name of migrations) {
+      if (!migrationNamePattern.test(name)) {
+        throw new Error(`Migration filename must use NN_name.sql: ${name}`);
+      }
+
+      const alreadyApplied = await client.query<{ version: string }>(
+        "SELECT version FROM public.schema_migrations WHERE version = $1",
+        [name],
+      );
+      if (alreadyApplied.rowCount) continue;
+
+      const sql = (await readFile(resolve(migrationsDirectory, name), "utf8")).trim();
+      if (!sql) throw new Error(`Migration is empty: ${name}`);
+
+      await client.query("BEGIN");
+      try {
+        await client.query(sql);
+        await client.query(
+          "INSERT INTO public.schema_migrations (version) VALUES ($1)",
+          [name],
+        );
+        await client.query("COMMIT");
+        appliedNow.push(name);
+        console.log(`Applied ${name}`);
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw new Error(`Migration failed (${name}); it was rolled back.`, {
+          cause: error,
+        });
+      }
+    }
+
+    return appliedNow;
+  } finally {
+    try {
+      await client.end();
+    } catch (error) {
+      console.error("Could not close migration client cleanly", {
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+}
+
+export async function readDatabaseUrl(): Promise<string> {
+  if (process.env.DATABASE_URL?.trim()) return process.env.DATABASE_URL;
+
+  const localVars = await readFile(resolve(process.cwd(), ".dev.vars"), "utf8").catch(
+    () => "",
+  );
+  const line = localVars.split(/\r?\n/).find((item) => item.startsWith("DATABASE_URL="));
+  const value = line?.slice("DATABASE_URL=".length).trim().replace(/^['"]|['"]$/g, "");
+  if (!value) {
+    throw new Error(
+      "Set DATABASE_URL in .dev.vars or the process environment before running migrations.",
+    );
+  }
+  return value;
+}
+
+const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
+if (invokedPath === fileURLToPath(import.meta.url)) {
+  const connectionString = await readDatabaseUrl();
+  const applied = await applyMigrations(connectionString);
+  console.log(
+    applied.length === 0
+      ? "No pending migrations."
+      : `Applied ${applied.length} migration(s).`,
+  );
+}
+

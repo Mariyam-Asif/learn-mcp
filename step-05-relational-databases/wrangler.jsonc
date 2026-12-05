@@ -1,0 +1,27 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-05",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-04",
+	// Dedicated step 05 D1 database for Better Auth only; business data lives in Neon.
+	// Local dev and tests simulate D1 in memory. Free plan: 10 D1 databases per
+	// account, see docs/costs-and-cleanup.md.
+	"d1_databases": [
+		{
+			"binding": "learn_mcp_step_05_auth",
+			"database_name": "learn-mcp-step-05-auth",
+			"database_id": "d9a1ad4b-ad45-43c2-b7db-d972444d1a9f"
+		}
+	],
+	// Reject non-public addresses in every global fetch: a platform-enforced
+	// layer beneath the CIMD transport's own checks (no effect in local workerd).
+	"compatibility_flags": [
+		"global_fetch_strictly_public"
+	],
+	// Better Auth imports both "zod" and "zod/v4". Without this alias the
+	// bundle contains two copies of Zod's classes and the Worker stops at
+	// startup with "ZodLazy is not a constructor".
+	"alias": {
+		"zod/v4": "zod"
+	}
+}
