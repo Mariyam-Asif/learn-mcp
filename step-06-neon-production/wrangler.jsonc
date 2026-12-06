@@ -1,0 +1,38 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-06",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-05",
+	// Business data goes to Neon through Hyperdrive, which pools connections for
+	// short-lived Worker requests. Query caching is off because RLS depends on the
+	// transaction-local company setting, which a cached read never sees.
+	// Local development uses the step-06-dev branch through
+	// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE, never this file.
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "699360ae2b504555b093bf12a8680bfd"
+		}
+	],
+	// Dedicated step 06 D1 database for Better Auth only; business data lives in Neon.
+	// Local dev and tests simulate D1 in memory. Free plan: 10 D1 databases per
+	// account, see docs/costs-and-cleanup.md.
+	"d1_databases": [
+		{
+			"binding": "learn_mcp_step_06_auth",
+			"database_name": "learn-mcp-step-06-auth",
+			"database_id": "3a4c0adb-e585-485f-8892-e482f578d0ff"
+		}
+	],
+	// Reject non-public addresses in every global fetch: a platform-enforced
+	// layer beneath the CIMD transport's own checks (no effect in local workerd).
+	"compatibility_flags": [
+		"global_fetch_strictly_public"
+	],
+	// Better Auth imports both "zod" and "zod/v4". Without this alias the
+	// bundle contains two copies of Zod's classes and the Worker stops at
+	// startup with "ZodLazy is not a constructor".
+	"alias": {
+		"zod/v4": "zod"
+	}
+}
