@@ -1,0 +1,61 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-07",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-06",
+	// Business data goes to Neon through Hyperdrive, which pools connections for
+	// short-lived Worker requests. Query caching is off because RLS depends on the
+	// transaction-local company setting, which a cached read never sees.
+	// Local development uses the step-07-dev branch through
+	// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE, never this file.
+	// PLACEHOLDER: replace with the id of this step's own Hyperdrive config
+	// (npx wrangler hyperdrive create learn-mcp-step-07 --caching-disabled).
+	// It must never be step 06's id, or this Worker would read and write step
+	// 06's database. Until it is replaced, `npm run deploy` fails instead.
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "69b79f40abb9406a93066e4c2a7ff75a"
+		},
+		// The enterprise tier's own Neon database, in the same project but with
+		// its own Hyperdrive config. The tenant router picks it from the
+		// `tenants` table; no tool reads the binding. PLACEHOLDER: replace with
+		// the id from
+		// npx wrangler hyperdrive create learn-mcp-step-07-enterprise --caching-disabled
+		// It must never be the same config as HYPERDRIVE.
+		{
+			"binding": "HYPERDRIVE_ENTERPRISE",
+			"id": "e2c98701fa9a4fa1a7d7ec8bbefd8ccb"
+		}
+	],
+	// Dedicated step 07 D1 database for Better Auth only; business data lives in Neon.
+	// Local dev and tests simulate D1 in memory. Free plan: 10 D1 databases per
+	// account, see docs/costs-and-cleanup.md.
+	"d1_databases": [
+		{
+			"binding": "learn_mcp_step_07_auth",
+			"database_name": "learn-mcp-step-07-auth",
+			"database_id": "a823bd77-309d-4dab-9e74-3333c92bc4ad"
+		}
+	],
+	// Reject non-public addresses in every global fetch: a platform-enforced
+	// layer beneath the CIMD transport's own checks (no effect in local workerd).
+	"compatibility_flags": [
+		"global_fetch_strictly_public"
+	],
+	// Better Auth imports both "zod" and "zod/v4". Without this alias the
+	// bundle contains two copies of Zod's classes and the Worker stops at
+	// startup with "ZodLazy is not a constructor".
+	"alias": {
+		"zod/v4": "zod"
+	},
+	"kv_namespaces": [
+		{
+			// Per-company settings cache. PLACEHOLDER: create this step's own
+			// namespace (npx wrangler kv namespace create learn-mcp-step-07-settings)
+			// and replace this id before deploying. Tests simulate KV in memory.
+			"binding": "learn_mcp_step_07_settings",
+			"id": "e30314a0308a44c2af1ceddddcb8b07a"
+		}
+	]
+}
