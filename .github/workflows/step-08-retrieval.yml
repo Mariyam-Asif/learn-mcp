@@ -1,0 +1,91 @@
+# Step 08's build gate.
+#
+# Retrieval is only as good as its last measurement, so every change to this step
+# re-asks the twelve questions in evals/retrieval.json and fails when
+# found-in-top-three or correct abstentions drop below the minimum recorded for
+# the model. CI uses the deterministic test embedder, so it needs no Cloudflare
+# account, no Workers AI token and no network beyond the Postgres service below.
+#
+# The database and tenancy suites start their own throwaway Postgres containers,
+# which GitHub's Ubuntu runners provide through Docker.
+name: Step 08 retrieval
+
+on:
+  push:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+      - ".github/workflows/step-08-retrieval.yml"
+  pull_request:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+      - ".github/workflows/step-08-retrieval.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: step-08-semantic-search-pgvector
+
+jobs:
+  retrieval:
+    name: Test and measure retrieval
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        # Postgres 17 with pgvector, the same image the database tests start, so
+        # the retrieval eval runs against the schema Neon serves.
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: step08-ci-only
+          POSTGRES_DB: step08_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d step08_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      # The offline embedder keeps the run deterministic, fast and free.
+      EMBEDDINGS_MODE: test
+      DATABASE_URL: postgresql://postgres:step08-ci-only@127.0.0.1:5432/step08_ci
+      ENTERPRISE_DATABASE_URL: postgresql://postgres:step08-ci-only@127.0.0.1:5432/step08_ci
+      MIGRATION_ORG_ID: ci-shared
+      POLICY_ORG_SHARED: ci-shared
+      POLICY_ORG_DEDICATED: ci-dedicated
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Worker tests
+        run: npm run test:worker
+
+      - name: Database and tenancy tests
+        run: npm run test:db
+
+      - name: Apply migrations
+        run: npm run migrate
+
+      - name: Embed the policy documents
+        run: npm run embed
+
+      - name: Measure retrieval
+        run: npm run eval:retrieval

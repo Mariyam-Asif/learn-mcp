@@ -1,0 +1,73 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-08",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-09",
+	// Business data goes to Neon through Hyperdrive, which pools connections for
+	// short-lived Worker requests. Query caching is off because RLS depends on the
+	// transaction-local company setting, which a cached read never sees.
+	// Local development uses this step's Neon branch through
+	// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE, never this file.
+	// This is this step's own Hyperdrive config, created with
+	// npx wrangler hyperdrive create learn-mcp-step-08 --caching-disabled.
+	// It must never be step 07's id, or this Worker would read and write step
+	// 07's database.
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "a10cf00240814a48b04d44ad1423e33d"
+		},
+		// The enterprise tier's own Neon database, in the same project but with
+		// its own Hyperdrive config. The tenant router picks it from the
+		// `tenants` table; no tool reads the binding. Created with
+		// npx wrangler hyperdrive create learn-mcp-step-08-enterprise --caching-disabled
+		// and never the same config as HYPERDRIVE.
+		{
+			"binding": "HYPERDRIVE_ENTERPRISE",
+			"id": "3557fe199ef6436983815cc1eca4f446"
+		}
+	],
+	// Dedicated step 08 D1 database for Better Auth only; business data lives in Neon.
+	// Local dev and tests simulate D1 in memory. Free plan: 10 D1 databases per
+	// account, see docs/costs-and-cleanup.md.
+	"d1_databases": [
+		{
+			"binding": "learn_mcp_step_08_auth",
+			"database_name": "learn-mcp-step-08-auth",
+			"database_id": "d9c23389-8b79-4c30-b5cf-0dfb02ca4050"
+		}
+	],
+	// Reject non-public addresses in every global fetch: a platform-enforced
+	// layer beneath the CIMD transport's own checks (no effect in local workerd).
+	"compatibility_flags": [
+		"global_fetch_strictly_public"
+	],
+	// Better Auth imports both "zod" and "zod/v4". Without this alias the
+	// bundle contains two copies of Zod's classes and the Worker stops at
+	// startup with "ZodLazy is not a constructor".
+	"alias": {
+		"zod/v4": "zod"
+	},
+	// Workers AI turns text into embeddings for search by meaning. The binding
+	// is only usable inside a Worker; the embed script on a laptop uses the same
+	// model through the REST API with a token kept in .dev.vars.
+	"ai": {
+		"binding": "AI",
+		// Local `wrangler dev` uses the remote model rather than pretending to
+		// have one. Tests never reach it: EMBEDDINGS_MODE is "test" there and
+		// remote bindings are off.
+		"remote": true
+	},
+	// "workers-ai" uses @cf/baai/bge-m3; "test" uses the deterministic offline
+	// embedder. Tests override this to "test" so no request leaves the runtime.
+	"vars": {
+		"EMBEDDINGS_MODE": "workers-ai"
+	},
+	"kv_namespaces": [
+		{
+			// Per-company settings cache. Tests simulate KV in memory.
+			"binding": "learn_mcp_step_08_settings",
+			"id": "c1263be654504817acf8f15509204043"
+		}
+	]
+}
