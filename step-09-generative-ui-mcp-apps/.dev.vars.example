@@ -1,0 +1,41 @@
+# Copy this file to .dev.vars and replace the placeholder.
+# Generate a real secret with: npx auth secret
+# For the deployed Worker, store the same kind of secret with:
+#   npx cf workers secrets update BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-me-with-a-random-secret
+
+# Owner connection string for the step-09-dev branch. Migrations, seed and
+# operator scripts use it; the Worker does not. Keep this URL out of git.
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/DB?sslmode=verify-full
+
+# Owner connection string for the enterprise database in the same Neon project.
+# Only the migration fan-out and operator scripts use it; the Worker reaches the
+# enterprise database through its own Hyperdrive binding.
+ENTERPRISE_DATABASE_URL=postgresql://USER:PASSWORD@HOST/stockroom_enterprise?sslmode=verify-full
+
+# Local Hyperdrive connection strings for `npm run dev`, one per binding, using
+# the connector role on the dev branch. The deployed Worker uses the config ids
+# in cloudflare.config.ts instead, so these never leave this file.
+# CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://stockroom_connector:PASSWORD@HOST/DB?sslmode=verify-full
+# CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE=postgresql://stockroom_connector:PASSWORD@HOST/stockroom_enterprise?sslmode=verify-full
+
+# Company context for owner-run data migrations and seeds. This is not a secret.
+MIGRATION_ORG_ID=demo-stockroom
+
+# Search by meaning: "workers-ai" calls @cf/baai/bge-m3, "test" uses the
+# deterministic offline embedder (tests, CI and a no-network rehearsal).
+EMBEDDINGS_MODE=workers-ai
+
+# Workers AI REST credentials, used only by `npm run embed` on this machine.
+# Do NOT name the token CLOUDFLARE_API_TOKEN: Wrangler reads that name and
+# would use it for deploys too. Create a token with the Workers AI permission
+# and copy the account id from the Cloudflare dashboard.
+CLOUDFLARE_ACCOUNT_ID=your-cloudflare-account-id
+WORKERS_AI_API_TOKEN=your-workers-ai-api-token
+
+# The two demo companies from step 7, as Better Auth organization ids:
+# Ayesha's company on the shared tier and Bilal's on the dedicated tier.
+# Read them from D1 with:
+#   npx cf d1 execute learn-mcp-step-09-auth --remote --command "SELECT id, name FROM organization"
+POLICY_ORG_SHARED=shared-company-organization-id
+POLICY_ORG_DEDICATED=dedicated-company-organization-id

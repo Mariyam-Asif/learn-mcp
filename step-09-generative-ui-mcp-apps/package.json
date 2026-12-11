@@ -1,0 +1,51 @@
+{
+  "name": "learn-mcp-step-09",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build:widgets && cf dev",
+    "build:widgets": "tsx scripts/build-widgets.ts",
+    "test": "npm run build:widgets && npm run test:worker && npm run test:db",
+    "test:worker": "vitest run --config vitest.config.ts",
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "typecheck": "npm run build:widgets && cf workers types && tsc && tsc -p widgets/tsconfig.json",
+    "migrate": "tsx scripts/migrate.ts",
+    "migrate:all": "tsx scripts/migrate-all.ts",
+    "embed": "tsx scripts/embed-policies.ts",
+    "eval:retrieval": "tsx scripts/eval-retrieval.ts",
+    "check:role": "tsx scripts/check-connector-role.ts",
+    "check:tenant-queries": "tsx scripts/tenant-query-check.ts",
+    "sales:anomalies": "tsx scripts/show-flat-sales-anomalies.ts",
+    "seed:demo": "tsx scripts/seed-demo-company.ts",
+    "deploy": "npm run build:widgets && cf deploy",
+    "build": "cf build"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.3.1",
+    "agents": "0.29.0",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "@cloudflare/vitest-plugin": "1.10.3",
+    "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "cf": "1.0.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
+  }
+}

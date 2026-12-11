@@ -1,0 +1,92 @@
+/// <reference types="@cloudflare/vitest-plugin/types" />
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fetchClientMetadataResource } from "../src/cimd-transport";
+
+// A literal public IPv4 address skips the DNS-over-HTTPS pre-screen, so these
+// tests exercise the URL and redirect rules without network access.
+const CLIENT_URL = "https://8.8.8.8/client.json";
+
+function stubFetch(response: () => Response | Promise<Response>) {
+  const mock = vi.fn(async () => response());
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("CIMD transport", () => {
+  it("returns a 304 Not Modified so the plugin can revalidate its cache", async () => {
+    stubFetch(() => new Response(null, { status: 304 }));
+
+    const response = await fetchClientMetadataResource(CLIENT_URL);
+
+    expect(response.status).toBe(304);
+  });
+
+  for (const status of [301, 302, 303, 307, 308]) {
+    it(`refuses a ${status} redirect`, async () => {
+      stubFetch(
+        () =>
+          new Response(null, {
+            status,
+            headers: { location: "https://example.com/other.json" },
+          }),
+      );
+
+      await expect(fetchClientMetadataResource(CLIENT_URL)).rejects.toThrow(
+        /refused a redirect/,
+      );
+    });
+  }
+
+  it("refuses plain HTTP", async () => {
+    const mock = stubFetch(() => new Response("{}"));
+
+    await expect(
+      fetchClientMetadataResource("http://8.8.8.8/client.json"),
+    ).rejects.toThrow(/requires HTTPS/);
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("refuses credentials and fragments in the URL", async () => {
+    const mock = stubFetch(() => new Response("{}"));
+
+    await expect(
+      fetchClientMetadataResource("https://user:pass@8.8.8.8/client.json"),
+    ).rejects.toThrow(/credentials or a fragment/);
+    await expect(
+      fetchClientMetadataResource("https://8.8.8.8/client.json#section"),
+    ).rejects.toThrow(/credentials or a fragment/);
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("only allows GET and HEAD, without a body", async () => {
+    const mock = stubFetch(() => new Response("{}"));
+
+    await expect(
+      fetchClientMetadataResource(CLIENT_URL, { method: "POST" }),
+    ).rejects.toThrow(/only allows GET and HEAD/);
+    await expect(
+      fetchClientMetadataResource(CLIENT_URL, { method: "GET", body: "{}" }),
+    ).rejects.toThrow(/refused a request body/);
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("refuses special-use literal addresses", async () => {
+    for (const url of [
+      "https://127.0.0.1/client.json",
+      "https://10.0.0.5/client.json",
+      "https://169.254.169.254/client.json",
+      "https://[::1]/client.json",
+      "https://[fd00::1]/client.json",
+      "https://[::ffff:127.0.0.1]/client.json",
+    ]) {
+      await expect(fetchClientMetadataResource(url)).rejects.toThrow(
+        /special-use address/,
+      );
+    }
+  });
+});
