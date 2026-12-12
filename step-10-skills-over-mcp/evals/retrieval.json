@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "description": "Twelve policy questions for retrieval: five answerable questions per demo company, each with the rule that should come back in the top three, and one off-topic question per company that must abstain. Lines are 1-based and point at the numbered rule in the policy file.",
+  "topK": 3,
+  "companies": {
+    "shared": {
+      "orgVariable": "POLICY_ORG_SHARED",
+      "connection": "shared"
+    },
+    "dedicated": {
+      "orgVariable": "POLICY_ORG_DEDICATED",
+      "connection": "enterprise"
+    }
+  },
+  "minimums": {
+    "test-lexicon-v1": {
+      "foundInTopThree": 10,
+      "correctAbstentions": 2
+    },
+    "@cf/baai/bge-m3": {
+      "foundInTopThree": 10,
+      "correctAbstentions": 2
+    }
+  },
+  "questions": [
+    {
+      "id": "shared-discount-new-customer",
+      "company": "shared",
+      "question": "What discount can a new customer get on their first order?",
+      "expected": {
+        "documentId": "discounts.md",
+        "line": 3
+      }
+    },
+    {
+      "id": "shared-return-unopened",
+      "company": "shared",
+      "question": "How long do we have to accept a return of unopened stock after delivery?",
+      "expected": {
+        "documentId": "returns.md",
+        "line": 3
+      }
+    },
+    {
+      "id": "shared-refund-method",
+      "company": "shared",
+      "question": "When is a refund paid back to the original payment method?",
+      "expected": {
+        "documentId": "returns.md",
+        "line": 6
+      }
+    },
+    {
+      "id": "shared-credit-application",
+      "company": "shared",
+      "question": "How many paid invoices does a customer need before applying for credit terms?",
+      "expected": {
+        "documentId": "credit-terms.md",
+        "line": 4
+      }
+    },
+    {
+      "id": "shared-overdue-invoice",
+      "company": "shared",
+      "question": "What happens when an invoice is more than 14 days overdue?",
+      "expected": {
+        "documentId": "credit-terms.md",
+        "line": 6
+      }
+    },
+    {
+      "id": "shared-off-topic",
+      "company": "shared",
+      "question": "Do you repair forklifts or service warehouse equipment?",
+      "expected": "abstain"
+    },
+    {
+      "id": "dedicated-discount-new-customer",
+      "company": "dedicated",
+      "question": "What discount can a new customer get on their first order?",
+      "expected": {
+        "documentId": "discounts.md",
+        "line": 3
+      }
+    },
+    {
+      "id": "dedicated-return-unopened",
+      "company": "dedicated",
+      "question": "How long do we have to accept a return of unopened stock after delivery?",
+      "expected": {
+        "documentId": "returns.md",
+        "line": 3
+      }
+    },
+    {
+      "id": "dedicated-damaged-delivery",
+      "company": "dedicated",
+      "question": "How quickly must a damaged delivery be reported, and what is needed?",
+      "expected": {
+        "documentId": "returns.md",
+        "line": 5
+      }
+    },
+    {
+      "id": "dedicated-credit-application",
+      "company": "dedicated",
+      "question": "How many paid invoices does a customer need before applying for credit terms?",
+      "expected": {
+        "documentId": "credit-terms.md",
+        "line": 4
+      }
+    },
+    {
+      "id": "dedicated-overdue-invoice",
+      "company": "dedicated",
+      "question": "What happens when an invoice is more than 7 days overdue?",
+      "expected": {
+        "documentId": "credit-terms.md",
+        "line": 6
+      }
+    },
+    {
+      "id": "dedicated-off-topic",
+      "company": "dedicated",
+      "question": "Do you install security cameras or alarm systems?",
+      "expected": "abstain"
+    }
+  ]
+}

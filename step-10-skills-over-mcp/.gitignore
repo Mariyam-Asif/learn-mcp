@@ -1,0 +1,10 @@
+# Cloudflare CLI and local dev files
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
+node_modules/
+
+# A Hyperdrive create request holds a database password until you delete it.
+hyperdrive*.json
