@@ -1,0 +1,12 @@
+.order-form { display: grid; gap: var(--sr-gap); }
+.order-form label { display: grid; gap: 4px; color: var(--sr-text); font-size: var(--font-text-sm-size, 13px); }
+.order-form input, .order-form select { min-width: 0; width: 100%; padding: 7px 9px; border: 1px solid var(--sr-line); border-radius: var(--sr-radius); background: var(--sr-page); color: var(--sr-text); font: inherit; }
+.order-form input:focus-visible, .order-form select:focus-visible { outline: 2px solid var(--color-ring-primary, var(--sr-accent)); outline-offset: 1px; }
+.order-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sr-gap); }
+.order-lines { display: grid; gap: var(--sr-gap); min-width: 0; padding: 10px; border: 1px solid var(--sr-line); border-radius: var(--sr-radius); }
+.order-lines legend { padding: 0 4px; font-weight: var(--font-weight-medium, 500); }
+.order-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(76px, .35fr) auto; gap: 8px; align-items: end; }
+.line-remove { padding-inline: 8px; }
+.order-submit { justify-self: end; background: var(--sr-accent); color: var(--color-text-inverse, white); }
+.order-success { margin: 0; padding: 9px 10px; border-radius: var(--sr-radius); color: var(--color-text-success, var(--sr-text)); background: var(--color-background-success, var(--sr-surface)); }
+@media (max-width: 440px) { .order-line { grid-template-columns: minmax(0, 1fr) minmax(70px, .4fr); } .line-remove { grid-column: 2; justify-self: end; } }
