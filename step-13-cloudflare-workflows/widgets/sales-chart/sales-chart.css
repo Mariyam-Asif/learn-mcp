@@ -1,0 +1,13 @@
+.sales-figure { margin: 0; min-width: 0; }
+.sales-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sales-axis { stroke: var(--sr-line); stroke-width: 1; }
+.sales-line { fill: none; stroke: var(--sr-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sales-point { fill: var(--sr-page); stroke: var(--sr-accent); stroke-width: 2; }
+.sales-axis-label { fill: var(--sr-muted); font: 11px var(--font-sans, system-ui, sans-serif); }
+.sales-table-scroll { max-height: 220px; overflow: auto; border: 1px solid var(--sr-line); border-radius: var(--sr-radius); }
+.sales-data { width: 100%; border-collapse: collapse; font-size: var(--font-text-sm-size, 13px); }
+.sales-data th, .sales-data td { padding: 6px 9px; border-bottom: 1px solid var(--sr-line); text-align: left; }
+.sales-data thead th { position: sticky; top: 0; background: var(--sr-surface); }
+.sales-data tbody th { font-weight: var(--font-weight-regular, 400); }
+.sales-data tr:last-child > * { border-bottom: 0; }
+.sales-data .sales-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

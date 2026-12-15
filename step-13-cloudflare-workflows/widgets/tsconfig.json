@@ -1,0 +1,14 @@
+{
+  // Widgets are browser code, so they need the DOM types and JSX, which the
+  // Worker's tsconfig deliberately leaves out. They are type-checked by their
+  // own project, run from `npm run typecheck` after the Worker's tsc pass.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    // vite/client declares `*.css` and the other asset imports Vite handles.
+    "types": ["vite/client"],
+    "noEmit": true
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}
