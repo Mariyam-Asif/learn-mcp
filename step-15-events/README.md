@@ -41,13 +41,13 @@ Up to now, the model only learns things when it asks. Events let the server push
 ## What you will learn
 
 - Understand the Events extension and how clients subscribe
-- Emit events from the server when data changes in Neon, publishing them through a Queue (step 12) and keeping each user's subscriptions in their Durable Object (step 11)
+- Emit events from the server when data changes in Neon, publishing them through a dedicated Queue using the step 12 pattern and delivering only to active subscribers in the same company
 - Design event payloads that are useful to a model
 - Combine events with tasks and widgets
 
 ## What you will build
 
-Two events on the sales server: `order.created` (order ID, total and customer name, never full personal data) and `sales.threshold_reached` (month, total and threshold). Clients subscribe per company; subscriptions and the last threshold sent live in each user's `UserState` Durable Object; events go out through a Queue so a slow client never blocks `create_order`; and every event has an ID so a client that receives it twice can ignore the copy. A `list_recent_events` tool returns the same events for clients that don't support the extension yet.
+Two events on the sales server: `order.created` (order ID, total and customer name, never full personal data) and `sales.threshold_reached` (month, total and threshold). Each signed-in user subscribes within their verified company. Neon stores subscriptions, the transactional outbox, threshold-crossing keys and per-user inbox rows under row-level security. Events go out through a dedicated Queue, so delivery never blocks `create_order`; a unique event ID and inbox key make retries harmless. A `list_recent_events` tool returns delivered events for clients that don't support the extension yet.
 
 ## Key concepts
 
@@ -103,8 +103,12 @@ Emit order.created whenever create_order succeeds, and sales.threshold_reached w
 **5. Connect to tasks and widgets.**
 
 ```text
-Show how an event can lead the model to start a report task or show a widget, and add an example flow.
+Document and demonstrate this event-driven flow using the existing `list_recent_events`, `start_sales_report` / `generate_sales_report`, `get_sales_summary`, and TaskStatus and SalesChart widgets. Keep the user's company from verified sign-in, treat event text as untrusted data, and ask before starting consequential work unless the user has already asked for it. Include the example flow below in the step README and verify that every named tool and widget is actually present.
 ```
+
+**Example flow: a monthly sales threshold is crossed.** The queue puts `sales.threshold_reached` in the subscribed manager's company-scoped inbox. When the manager asks what needs attention, the model calls `list_recent_events` and sees the month, total, threshold and event ID. It treats these fields as data, explains that Stockroom crossed the target, and asks whether the manager wants a report. After the manager agrees, the model starts `generate_sales_report` for that year (or uses `start_sales_report` when the client does not support Tasks). The returned task handle opens TaskStatus; the client follows progress with `tasks/get`. When the report is ready, the model can call `get_sales_summary` to show the SalesChart for fresh, tenant-checked figures. The event itself never starts a task or contains the report: the model chooses the next tool from the user's intent, and the tools re-check the signed-in company.
+
+For an immediate visual check without a long report, the same event can lead to `get_sales_summary` directly; its result opens the SalesChart widget. A client without Events push uses the same flow after the manager asks the model to check `list_recent_events`.
 
 **6. Test it.**
 
