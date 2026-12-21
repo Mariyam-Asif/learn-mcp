@@ -1,0 +1,98 @@
+/*
+ * Shared widget styling. The host hands us its design tokens (see
+ * useHostStyles in shared/host.tsx), so each widget uses those names and these
+ * values are only the fallback for opening a widget outside a chat client.
+ * `light-dark()` follows the `color-scheme` the host sets, so one rule covers
+ * both themes.
+ */
+:root {
+  color-scheme: light dark;
+  --sr-page: var(--color-background-primary, light-dark(#ffffff, #17181c));
+  --sr-surface: var(--color-background-secondary, light-dark(#f6f7f9, #1e2025));
+  --sr-text: var(--color-text-primary, light-dark(#1b1d22, #eceef2));
+  --sr-muted: var(--color-text-secondary, light-dark(#5b616e, #9aa1ae));
+  --sr-line: var(--color-border-primary, light-dark(#e2e5ea, #2c2f36));
+  --sr-accent: var(--color-text-info, light-dark(#0b62d6, #7ab7ff));
+  --sr-danger: var(--color-text-danger, light-dark(#b3261e, #f2b8b5));
+  --sr-radius: var(--border-radius-md, 10px);
+  --sr-gap: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  padding: 12px;
+  background: var(--sr-page);
+  color: var(--sr-text);
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--font-text-md-size, 14px);
+  line-height: 1.45;
+}
+
+.sr-widget {
+  display: grid;
+  gap: var(--sr-gap);
+}
+
+.sr-title {
+  margin: 0;
+  font-size: var(--font-heading-sm-size, 15px);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.sr-muted {
+  margin: 0;
+  color: var(--sr-muted);
+}
+
+.sr-alert {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--sr-danger);
+  border-radius: var(--sr-radius);
+  color: var(--sr-danger);
+}
+
+.sr-button {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid var(--sr-line);
+  border-radius: var(--sr-radius);
+  background: var(--sr-surface);
+  color: var(--sr-text);
+  cursor: pointer;
+}
+
+.sr-button:hover:not(:disabled) {
+  border-color: var(--sr-muted);
+}
+
+.sr-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sr-button:focus-visible {
+  outline: 2px solid var(--color-ring-primary, var(--sr-accent));
+  outline-offset: 2px;
+}
+
+/* Content that only a screen reader should announce. */
+.sr-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

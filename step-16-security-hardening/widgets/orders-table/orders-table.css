@@ -1,0 +1,122 @@
+/*
+ * The orders table. Every colour comes from shared/theme.css, which maps the
+ * host's tokens, so the table follows Claude's and ChatGPT's light and dark
+ * themes without a second stylesheet.
+ */
+
+.orders-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.orders-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--sr-line);
+  border-radius: var(--sr-radius);
+}
+
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-text-sm-size, 13px);
+}
+
+.orders-table th,
+.orders-table td {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.orders-table thead th {
+  background: var(--sr-surface);
+  color: var(--sr-muted);
+  font-size: var(--font-text-xs-size, 12px);
+  font-weight: var(--font-weight-medium, 500);
+}
+
+.orders-table tbody tr + tr > * {
+  border-top: 1px solid var(--sr-line);
+}
+
+.orders-table tbody tr:hover > * {
+  background: var(--sr-surface);
+}
+
+/* The order number is the row header: bold, but not so loud that the reader
+ * loses the total. */
+.orders-table th[scope="row"].order-number {
+  font-weight: var(--font-weight-medium, 500);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Customer names are the only free text, so they wrap instead of forcing the
+ * whole table into a horizontal scroll. */
+.orders-table td.customer {
+  white-space: normal;
+  min-width: 120px;
+}
+
+/* Numbers line up when they are right-aligned and use tabular figures. */
+.orders-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.orders-empty {
+  padding: 16px 12px;
+  color: var(--sr-muted);
+  text-align: center;
+}
+
+/* Status is a word first and a colour second: the label alone says what it is,
+ * so the table still works for a reader who cannot tell the colours apart. */
+.status {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: var(--font-text-xs-size, 12px);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: 1.6;
+}
+
+.status-pending {
+  color: var(--color-text-warning, light-dark(#7a4b00, #f5c26b));
+  background: var(--color-background-warning, light-dark(#fff4d6, #3a2c12));
+  border-color: var(--color-border-warning, light-dark(#f0d9a8, #5c4718));
+}
+
+.status-paid {
+  color: var(--color-text-success, light-dark(#0f5c2e, #8fe0a9));
+  background: var(--color-background-success, light-dark(#e8f6ec, #12301d));
+  border-color: var(--color-border-success, light-dark(#bfe3c9, #235238));
+}
+
+.status-shipped {
+  color: var(--color-text-info, light-dark(#0b4f9c, #9ecbff));
+  background: var(--color-background-info, light-dark(#e8f1fb, #122740));
+  border-color: var(--color-border-info, light-dark(#c4daf3, #24486f));
+}
+
+.status-cancelled {
+  color: var(--sr-muted);
+  background: var(--sr-surface);
+  border-color: var(--sr-line);
+}
+
+.orders-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sr-gap);
+}
+
+.orders-foot .sr-alert {
+  margin-right: auto;
+}
