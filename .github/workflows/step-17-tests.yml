@@ -1,0 +1,63 @@
+# Step 17's build gate.
+#
+# Runs the typecheck, the architecture boundaries check, the Worker-runtime
+# tests and the Node/PostgreSQL tests on every push.
+#
+# The Worker tests run in Cloudflare's Vitest plugin (Miniflare) and need no
+# account. The PostgreSQL suites start their own throwaway pgvector Postgres
+# container, which GitHub's Ubuntu runners provide through Docker. No secrets
+# are needed: the workflow recreates the git-ignored .dev.vars from the
+# committed example only so `cf workers types` can read the secret names.
+name: Step 17 tests
+
+on:
+  push:
+  pull_request:
+    paths:
+      - "step-17-testing-and-observability/**"
+      - ".github/workflows/step-17-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: step-17-testing-and-observability
+
+jobs:
+  tests:
+    name: Typecheck, architecture check and tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `cf workers types` reads .dev.vars to learn the names of the local
+      # secrets. The file is git-ignored, so CI recreates it from the committed
+      # example. The placeholders are never used against a real service.
+      - name: Provide the local secret names
+        run: cp .dev.vars.example .dev.vars
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Architecture boundaries check
+        run: bash scripts/check-architecture.sh
+
+      - name: Worker tests
+        run: npm run test:worker
+
+      - name: Database and tenancy tests
+        run: npm run test:db
