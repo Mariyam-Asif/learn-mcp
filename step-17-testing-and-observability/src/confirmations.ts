@@ -75,7 +75,10 @@ export function installConfirmations(server: McpServer, tenant: TenantContext, c
           }) } });
         }
         return {
-          content: [{ type: "text", text: `${expected.summary} To proceed, call confirm_action with the sealed confirmation token within five minutes.` }],
+          content: [{
+            type: "text",
+            text: `${expected.summary} Ask the user to confirm this summary. Only after the user explicitly agrees, call confirm_action with this sealed confirmation token within five minutes: ${token}`,
+          }],
           structuredContent: { confirmationRequired: true, confirmationToken: token, summary: expected.summary, expiresAt: payload.expiresAt },
         };
       };

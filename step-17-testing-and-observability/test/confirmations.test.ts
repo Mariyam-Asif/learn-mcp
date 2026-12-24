@@ -90,6 +90,9 @@ describe("sealed confirmations", () => {
     const first = await callTool(token, { name: "clear_draft", arguments: {} }, false);
     const confirmationToken = (first.payload.result?.structuredContent as { confirmationToken?: string } | undefined)?.confirmationToken;
     expect(confirmationToken, JSON.stringify(first.payload)).toBeTruthy();
+    const fallbackText = (first.payload.result?.content as Array<{ text?: string }> | undefined)?.[0]?.text ?? "";
+    expect(fallbackText).toContain("Ask the user to confirm");
+    expect(fallbackText).toContain(confirmationToken!);
     const confirmed = await callTool(token, { name: "confirm_action", arguments: { confirmationToken } }, false);
     expect(confirmed.payload.error).toBeUndefined();
     expect(confirmed.payload.result).toBeTruthy();
