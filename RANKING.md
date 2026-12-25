@@ -93,7 +93,7 @@ The AI Examination Board reviewed each submitted fork step by step. Each bootcam
 
 Congratulations to all seventy-four. Every learner on this list built and deployed real remote MCP servers with sign-in and a multi-tenant database, and most took their work all the way to a capstone. You cannot learn to drive by reading about it, and these learners learned by building.
 
-> **Note (December 22, 2026):** the ranking now has a column for a new bootcamp, [AI vs. AI: Hands-On Ethical Hacking and Cyber Defense](https://github.com/panaversity/learn-ai-vs-ai-cybersecurity). Its grade counts toward the Total like the others, and nobody has been graded in it yet. No grade or rank changed.
+> **Note (December 22, 2026):** the ranking now has a column for a new bootcamp, [AI vs. AI in the Hackpocalypse: Hands-On Ethical Hacking and Cyber Defense](https://github.com/panaversity/learn-ai-vs-ai-cybersecurity). Its grade counts toward the Total like the others, and nobody has been graded in it yet. No grade or rank changed.
 
 > **Note (December 20, 2026):** steps that only wait on calendar time (a week away, a month of usage) no longer cost marks. Quratulain Bilal’s Founders Academy grade was rechecked under this rule, from 830 to 850, which takes her Total to 2405. No other grade changed.
 
