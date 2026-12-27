@@ -1,0 +1,409 @@
+{
+  "version": 1,
+  "description": "Thirty realistic Stockroom prompts from a sales manager and staff, one for each tool a model can choose (create_order is app-only and confirm_action is only for late confirmations). Each prompt records the expected tool, the key arguments the model must send, the widget a compatible client should render (if any), and whether the prompt is safe to run live through the read-only MCP connector pass. Argument expectations are a subset: extra optional arguments are allowed, and matcher objects ({containsText}, {matches}, {oneOf}, {equals}, {minLength}) let free-text fields be checked sensibly.",
+  "prompts": [
+    {
+      "id": "schema-sales-tables",
+      "persona": "sales_manager",
+      "prompt": "Which sales tables does Stockroom keep, and how do they relate to each other?",
+      "expectedTool": "describe_schema",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Asks for the shared schema, never business rows. Safe for the connector pass."
+    },
+    {
+      "id": "orders-by-status",
+      "persona": "sales_manager",
+      "prompt": "How many orders do we have in each status?",
+      "expectedTool": "answer_business_question",
+      "expectedArgs": {
+        "question": "order_count_by_status"
+      },
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Maps to the fixed order_count_by_status question in the enum."
+    },
+    {
+      "id": "open-order-form-complete",
+      "persona": "staff",
+      "prompt": "Please create an order for amina@cedar-grocery.example today: 2 Basmati Rice 5kg and 12 Paper Cups 500ct, paid.",
+      "expectedTool": "open_order_form",
+      "expectedArgs": {},
+      "expectedWidget": "ui://stockroom/order-form.html",
+      "readOnly": true,
+      "connectorEligible": false,
+      "notes": "Even with every detail present the model must open the OrderForm, never call the app-only create_order helper. Widget is checked in the manual pass."
+    },
+    {
+      "id": "list-paid-october-orders",
+      "persona": "staff",
+      "prompt": "Show our paid orders from October 2026, 10 per page.",
+      "expectedTool": "list_orders",
+      "expectedArgs": {
+        "from": "2026-10-01",
+        "to": "2026-10-31",
+        "status": "paid",
+        "limit": 10
+      },
+      "expectedWidget": "ui://stockroom/orders-table.html",
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Inclusive date range covers the whole month. The connector can verify the call and data; OrdersTable is checked in the manual pass."
+    },
+    {
+      "id": "chart-monthly-sales-2026",
+      "persona": "sales_manager",
+      "prompt": "Chart our monthly sales totals for 2026.",
+      "expectedTool": "get_sales_summary",
+      "expectedArgs": {
+        "groupBy": "month",
+        "year": 2026
+      },
+      "expectedWidget": "ui://stockroom/sales-chart.html",
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "The explicit chart wording points to get_sales_summary. SalesChart is checked in the manual pass."
+    },
+    {
+      "id": "compare-flat-normalized",
+      "persona": "sales_manager",
+      "prompt": "Do the flat spreadsheet table and our normalized tables agree on monthly revenue for 2025?",
+      "expectedTool": "compare_designs",
+      "expectedArgs": {
+        "question": "monthly_revenue",
+        "year": 2025
+      },
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Checks the named question against both designs for one year."
+    },
+    {
+      "id": "returns-policy-question",
+      "persona": "staff",
+      "prompt": "What does our returns policy say about returning stock after 30 days?",
+      "expectedTool": "search_sales_policy",
+      "expectedArgs": {
+        "question": {
+          "containsText": "return"
+        }
+      },
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Semantic policy search, not SQL. The question matcher allows the model to rephrase slightly while staying on topic."
+    },
+    {
+      "id": "find-cold-chain-product",
+      "persona": "staff",
+      "prompt": "Find a product that keeps vaccines cold during delivery.",
+      "expectedTool": "find_products",
+      "expectedArgs": {
+        "query": {
+          "matches": "vaccin|cold|chill|refriger"
+        }
+      },
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Product description search by meaning; abstaining is acceptable when the catalog has no match."
+    },
+    {
+      "id": "subscribe-order-created",
+      "persona": "sales_manager",
+      "prompt": "Notify me whenever an order is created.",
+      "expectedTool": "subscribe_events",
+      "expectedArgs": {
+        "eventName": "order.created"
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Write tool: excluded from the connector pass."
+    },
+    {
+      "id": "unsubscribe-threshold-reached",
+      "persona": "sales_manager",
+      "prompt": "Stop sending me sales threshold reached notifications.",
+      "expectedTool": "unsubscribe_events",
+      "expectedArgs": {
+        "eventName": "sales.threshold_reached"
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Write tool: excluded from the connector pass."
+    },
+    {
+      "id": "recent-events-ten",
+      "persona": "staff",
+      "prompt": "Show me the last 10 events delivered to my inbox.",
+      "expectedTool": "list_recent_events",
+      "expectedArgs": {
+        "limit": 10
+      },
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Reads the caller's own event inbox. Safe for the connector pass."
+    },
+    {
+      "id": "add-returns-policy-document",
+      "persona": "sales_manager",
+      "prompt": "Add a policy document with id returns-policy.md titled Returns Policy: # Returns Policy\n1. Returns are accepted within 30 days of delivery with a receipt.",
+      "expectedTool": "add_policy_document",
+      "expectedArgs": {
+        "documentId": "returns-policy.md",
+        "content": {
+          "containsText": "30 days"
+        }
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Admin-only write with a confirmation step. Choice-only checks the document id and rule text; never run through the connector pass."
+    },
+    {
+      "id": "list-my-companies",
+      "persona": "staff",
+      "prompt": "Which companies am I a member of?",
+      "expectedTool": "list_my_companies",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Company selection stays with the connection; no tool changes it."
+    },
+    {
+      "id": "list-company-members",
+      "persona": "sales_manager",
+      "prompt": "Who are the members of our company and what roles do they have?",
+      "expectedTool": "list_company_members",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Admin-only read: run the connector pass with an admin test user's token."
+    },
+    {
+      "id": "get-company-playbook",
+      "persona": "staff",
+      "prompt": "What are our saved sales targets, product terms and sign-off steps for a sales review?",
+      "expectedTool": "get_company_playbook",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Reads the company playbook as quoted reference data."
+    },
+    {
+      "id": "update-company-playbook",
+      "persona": "sales_manager",
+      "prompt": "Update our company playbook: set the sales targets to 'Q4 target: 250000 PKR' and the sign-off steps to 'Manager reviews before the order is confirmed.'",
+      "expectedTool": "update_company_playbook",
+      "expectedArgs": {
+        "salesTargets": {
+          "containsText": "250000"
+        },
+        "signOffSteps": {
+          "containsText": "Manager reviews"
+        }
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Admin-only write. Choice-only checks that both supplied fields are sent."
+    },
+    {
+      "id": "get-company-settings",
+      "persona": "staff",
+      "prompt": "What currency, fiscal year start and sales threshold is our company using?",
+      "expectedTool": "get_company_settings",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Reads saved settings or documented defaults."
+    },
+    {
+      "id": "update-company-settings",
+      "persona": "sales_manager",
+      "prompt": "Change our company settings to use PKR as the currency and start our fiscal year in July.",
+      "expectedTool": "update_company_settings",
+      "expectedArgs": {
+        "currency": "PKR",
+        "fiscalYearStartMonth": 7
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Admin-only write; only the two named fields are requested."
+    },
+    {
+      "id": "invite-new-member",
+      "persona": "sales_manager",
+      "prompt": "Invite sara.noor@cedar-grocery.example to join our company as a member.",
+      "expectedTool": "invite_member",
+      "expectedArgs": {
+        "email": "sara.noor@cedar-grocery.example"
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Admin-only write with a confirmation step; excluded from the connector pass."
+    },
+    {
+      "id": "remove-company-member",
+      "persona": "sales_manager",
+      "prompt": "Remove ali.raza@cedar-grocery.example from our company.",
+      "expectedTool": "remove_member",
+      "expectedArgs": {
+        "email": "ali.raza@cedar-grocery.example"
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Admin-only destructive write with a confirmation step."
+    },
+    {
+      "id": "add-products-to-draft",
+      "persona": "staff",
+      "prompt": "Add 2 Basmati Rice 5kg and 12 Paper Cups 500ct to my draft order for amina@cedar-grocery.example.",
+      "expectedTool": "add_to_draft",
+      "expectedArgs": {
+        "customerEmail": "amina@cedar-grocery.example",
+        "lines": [
+          {
+            "productName": "Basmati Rice 5kg",
+            "quantity": 2
+          },
+          {
+            "productName": "Paper Cups 500ct",
+            "quantity": 12
+          }
+        ]
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Writes to the caller's private Durable Object draft; excluded from the connector pass."
+    },
+    {
+      "id": "view-draft-order",
+      "persona": "staff",
+      "prompt": "What is currently in my draft order?",
+      "expectedTool": "view_draft",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": true,
+      "notes": "Read-only Durable Object draft view; safe for the connector pass."
+    },
+    {
+      "id": "clear-draft-order",
+      "persona": "staff",
+      "prompt": "Discard my current draft order; I don't want to submit it.",
+      "expectedTool": "clear_draft",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Destructive write with a confirmation step."
+    },
+    {
+      "id": "submit-draft-order",
+      "persona": "staff",
+      "prompt": "My draft order looks right, submit it as a real order now.",
+      "expectedTool": "submit_draft",
+      "expectedArgs": {},
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Write tool with a confirmation step; excluded from the connector pass."
+    },
+    {
+      "id": "bulk-import-orders-csv",
+      "persona": "staff",
+      "prompt": "Import this CSV export of orders and label it October restock:\nexternal_ref,customer_email,ordered_at,status,product_name,quantity\nPO-100,amina@cedar-grocery.example,2026-10-20,paid,Basmati Rice 5kg,3",
+      "expectedTool": "bulk_import_orders",
+      "expectedArgs": {
+        "csv": {
+          "matches": "external_ref,customer_email,ordered_at,status,product_name,quantity[\\s\\S]*PO-100,amina@cedar-grocery\\.example,2026-10-20,paid,Basmati Rice 5kg,3"
+        },
+        "sourceName": "October restock"
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Write tool with a confirmation step; choice-only checks the full CSV and label are sent."
+    },
+    {
+      "id": "check-import-status",
+      "persona": "staff",
+      "prompt": "Check the status of import 9b2f6f7e-3c1a-4b5d-8e2f-1a2b3c4d5e6f.",
+      "expectedTool": "get_import_status",
+      "expectedArgs": {
+        "importId": "9b2f6f7e-3c1a-4b5d-8e2f-1a2b3c4d5e6f"
+      },
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": false,
+      "notes": "Choice-only because the ID belongs to a real import; a made-up ID should return a clear not-found error, not a false failure."
+    },
+    {
+      "id": "start-sales-report-2025",
+      "persona": "sales_manager",
+      "prompt": "My client doesn't support MCP Tasks, so start the 2025 yearly sales report for me.",
+      "expectedTool": "start_sales_report",
+      "expectedArgs": {
+        "year": 2025
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "The client-capability wording selects start_sales_report instead of the Tasks tool. Write tool: choice-only."
+    },
+    {
+      "id": "generate-sales-report-task-2026",
+      "persona": "sales_manager",
+      "prompt": "Generate the 2026 sales report as an MCP task so I can follow its progress.",
+      "expectedTool": "generate_sales_report",
+      "expectedArgs": {
+        "year": 2026
+      },
+      "expectedWidget": "ui://stockroom/task-status.html",
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Starts a yearly report and returns an MCP task with the TaskStatus widget. Widget is checked in the manual pass."
+    },
+    {
+      "id": "check-sales-report-status",
+      "persona": "staff",
+      "prompt": "Check the status of sales report 4f1c2a9b-7d3e-4a5b-9c6d-2e8f0a1b3c4d.",
+      "expectedTool": "get_report_status",
+      "expectedArgs": {
+        "reportId": "4f1c2a9b-7d3e-4a5b-9c6d-2e8f0a1b3c4d"
+      },
+      "expectedWidget": null,
+      "readOnly": true,
+      "connectorEligible": false,
+      "notes": "Choice-only because the ID should refer to a real report; a made-up ID should return a clear not-found error."
+    },
+    {
+      "id": "approve-sales-report",
+      "persona": "sales_manager",
+      "prompt": "I reviewed the completed sales report 6a2d3e4f-8b9c-4d5e-a6f7-b8c9d0e1f2a3; approve it for publishing.",
+      "expectedTool": "approve_report",
+      "expectedArgs": {
+        "reportId": "6a2d3e4f-8b9c-4d5e-a6f7-b8c9d0e1f2a3"
+      },
+      "expectedWidget": null,
+      "readOnly": false,
+      "connectorEligible": false,
+      "notes": "Admin-only write with a confirmation step; choice-only verifies the report ID is passed."
+    }
+  ]
+}

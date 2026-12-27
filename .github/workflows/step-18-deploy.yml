@@ -1,0 +1,329 @@
+# Step 18's CI/CD pipeline.
+#
+# 1. Every push and pull request runs the typecheck, the architecture
+#    boundaries check and both test suites.
+# 2. A push to main (or a manual dispatch on main) builds the staging Worker
+#    once, keeps that Build Output and deploys it with `cf deploy --prebuilt`.
+# 3. The staging release gate seeds the two staging test identities
+#    (idempotent inserts), runs the deployed cross-tenant check, compares
+#    staging's answers with the business oracle, mints a short-lived read-only
+#    token, and then either runs the step 17 eval script with
+#    `--min-pass-rate 0.9` (when ANTHROPIC_API_KEY is set) or checks the
+#    committed free-route manual pass evidence (no Anthropic API credits). A
+#    failed gate blocks the release.
+# 4. Only after the gate passes does the workflow build production once and
+#    ask the `production` GitHub environment for approval. Configure that
+#    environment in Settings -> Environments with required reviewers; deployment
+#    waits for a person there before `cf deploy --prebuilt` uploads anything.
+#
+# Secrets live in GitHub Actions secrets, never in the repository:
+#   CLOUDFLARE_API_TOKEN       scoped to this account's Workers, D1, KV, Queues,
+#                              Workflows and Hyperdrive as the pipeline needs
+#   CLOUDFLARE_ACCOUNT_ID      account that owns the step 18 resources
+#   STAGING_BETTER_AUTH_SECRET the staging Worker's BETTER_AUTH_SECRET, used only
+#                              to decrypt staging's D1 signing key and mint the
+#                              short-lived eval token
+#   ANTHROPIC_API_KEY          optional: a scoped key for the Claude API eval
+#                              run. Set it to run the automated eval gate. Leave
+#                              it unset when using the free route (no credits),
+#                              where the gate checks the committed manual 30-prompt
+#                              pass in evals/manual-pass.md instead.
+name: Step 18 CI/CD
+
+on:
+  push:
+  pull_request:
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: step-18-deploy-and-test
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+concurrency:
+  group: step-18-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Typecheck, architecture check and tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `cf workers types` reads `.dev.vars` to learn the local secret names.
+      # The file is git-ignored, so CI recreates it from the committed example.
+      # The placeholders are never used against a real service.
+      - name: Provide placeholder local secret names
+        run: cp .dev.vars.example .dev.vars
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Architecture boundaries check
+        run: bash scripts/check-architecture.sh
+
+      - name: Worker tests
+        run: npm run test:worker
+
+      - name: Database and tenancy tests
+        run: npm run test:db
+
+  build-staging:
+    name: Build staging (once)
+    needs: tests
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    env:
+      MODE: staging
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # No real secret is present in CI's build job. `.dev.vars` only supplies
+      # secret *names* during the build.
+      - name: Provide placeholder local secret names
+        run: cp .dev.vars.example .dev.vars
+
+      - name: Build staging once
+        run: npm run build:staging
+
+      - name: Check the prebuilt output without uploading
+        run: npx cf deploy --prebuilt --mode "$MODE" --dry-run
+
+      - name: Upload the staging Build Output
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-18-build-staging
+          path: step-18-deploy-and-test/.cloudflare/output/v1/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-staging:
+    name: Deploy staging
+    needs: build-staging
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://learn-mcp-step-18-staging.mariyam-dev.workers.dev/mcp
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore the staging Build Output
+        uses: actions/download-artifact@v4
+        with:
+          name: step-18-build-staging
+          path: step-18-deploy-and-test/.cloudflare/output/v1
+
+      - name: Deploy the prebuilt staging Worker
+        run: npm run deploy:prebuilt:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  eval-gate:
+    name: Staging eval gate (pass rate must be at least 90%)
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    # When this secret is set, the step 17 automated eval script runs against
+    # staging. When it is absent (the bootcamp free route: no API credits), the
+    # gate checks the committed manual 30-prompt pass evidence instead. Either
+    # way, a failed gate blocks the production jobs.
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Seeds the two staging test identities if they are not there yet,
+      # ensures the staging Worker has a JWT signing key, and mints a 30-minute
+      # read-only token for the staging test company. The token goes into
+      # GITHUB_ENV for the next step only; it is never printed or committed.
+      - name: Prepare the staging eval token
+        run: npm run eval:token -- --github-env "$GITHUB_ENV"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_BETTER_AUTH_SECRET: ${{ secrets.STAGING_BETTER_AUTH_SECRET }}
+
+      # The deployed half of the cross-tenant suite mints its own read-only
+      # tokens for the two test companies and proves the staging URL leaks no
+      # Company A rows, identities or totals to Company B.
+      - name: Run live cross-tenant checks against staging
+        run: npm run verify:tenancy -- --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_BETTER_AUTH_SECRET: ${{ secrets.STAGING_BETTER_AUTH_SECRET }}
+
+      # Level 4 release gate: compare staging's structured MCP answers with the
+      # learner-written business oracle before any production build.
+      - name: Compare staging answers with the business oracle
+        run: npm run verify:oracle -- --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_BETTER_AUTH_SECRET: ${{ secrets.STAGING_BETTER_AUTH_SECRET }}
+
+      # Free-route eval evidence used only when ANTHROPIC_API_KEY is not set
+      # (no API credits). The manual pass in evals/manual-pass.md must be
+      # complete for this commit: all 30 prompts recorded in claude.ai and
+      # ChatGPT, at least 27/30 final passes in each, and the free-route reason
+      # in NOTES.md. See package.json script evals:check-free-route.
+      - name: Check free-route manual eval evidence (no API key configured)
+        if: ${{ env.ANTHROPIC_API_KEY == '' }}
+        run: npm run evals:check-free-route
+
+      # Step 17 automated evals can return a report to the evidence artifact.
+      # With ANTHROPIC_API_KEY set, the eval script fetches tools/list from
+      # staging, runs the 30 choice-only prompts and the read-only MCP
+      # connector pass through the Claude API, and fails this job if the
+      # combined pass rate is below 0.9 (27 of 30) or if no outcomes ran. A
+      # failed gate (automated or free-route) skips every production job below.
+      - name: Run the automated evals against staging
+        if: ${{ env.ANTHROPIC_API_KEY != '' }}
+        run: npm run evals -- --min-pass-rate 0.9
+
+      - name: Keep the staging release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-18-staging-release-evidence
+          path: |
+            step-18-deploy-and-test/evals/results.md
+            step-18-deploy-and-test/evals/results.json
+            step-18-deploy-and-test/verification/oracle-results.md
+            step-18-deploy-and-test/verification/staging-tenancy-results.md
+          if-no-files-found: ignore
+          retention-days: 14
+
+  build-production:
+    name: Build production (once)
+    needs: eval-gate
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    env:
+      MODE: production
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Provide placeholder local secret names
+        run: cp .dev.vars.example .dev.vars
+
+      - name: Build production once
+        run: npm run build:production
+
+      - name: Check the prebuilt output without uploading
+        run: npx cf deploy --prebuilt --mode "$MODE" --dry-run
+
+      - name: Upload the production Build Output
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-18-build-production
+          path: step-18-deploy-and-test/.cloudflare/output/v1/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-production:
+    name: Deploy production (manual approval)
+    needs: build-production
+    runs-on: ubuntu-latest
+    # Configure this environment in GitHub under Settings -> Environments with
+    # required reviewers. The job pauses here until a reviewer approves it.
+    environment:
+      name: production
+      url: https://learn-mcp-step-18.mariyam-dev.workers.dev/mcp
+
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore the production Build Output
+        uses: actions/download-artifact@v4
+        with:
+          name: step-18-build-production
+          path: step-18-deploy-and-test/.cloudflare/output/v1
+
+      - name: Deploy the prebuilt production Worker
+        run: npm run deploy:prebuilt:production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
