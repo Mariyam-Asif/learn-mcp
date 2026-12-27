@@ -2,76 +2,57 @@
 
 # Step 18 notes
 
-## Live server URLs and environments
+## Step 18 plan
 
-- **Production `/mcp`:** `https://learn-mcp-step-18.mariyam-dev.workers.dev/mcp` (Worker `learn-mcp-step-18`, mode `production`, issuer `https://learn-mcp-step-18.mariyam-dev.workers.dev/api/auth`)
-- **Staging `/mcp`:** `https://learn-mcp-step-18-staging.mariyam-dev.workers.dev/mcp` (Worker `learn-mcp-step-18-staging`, mode `staging`, issuer `https://learn-mcp-step-18-staging.mariyam-dev.workers.dev/api/auth`)
-- **Custom domain:** not used. Both environments use Cloudflare's free `workers.dev` hostnames because no custom domain is available; this is the approved fallback recorded in `plan.md` section 3. A later custom domain needs clients to reconnect because the OAuth audience changes.
-- **Tooling:** Cloudflare resources are in the `third-account` account; the CLI profile is `third-account`.
+### What I'm building
+I'm taking Stockroom's sales assistant to production on Cloudflare with separate development, staging and production environments, a CI/CD pipeline that gates production behind tests and manual approval, a rehearsed rollback, and proof that it works in Claude and ChatGPT.
 
-## Environments and resources
+### How I'll know it's done
+- **Code and tests pass:** `npm run typecheck`, `bash scripts/check-architecture.sh` (19 of 19 checks), `npm run test:worker` (203 tests) and `npm run test:db` (144 tests in 9 files) all pass, and the same checks pass in CI on the release commit `0ee109f` ([run 52100002726](https://github.com/Mariyam-Asif/learn-mcp/actions/runs/52100002726)).
+- **Staging matches the source figures:** live cross-tenant checks pass 6 of 6, oracle comparison passes 12 of 12 with the expected-to-fail control caught, and the 2025 sales total is `7589.95` for 21 seeded orders (23 after the two manual-pass imports; the 2025 figures are unchanged).
+- **The eval gate passes:** on the free route with no Anthropic API credits, the committed 30-prompt manual pass covers all 30 prompts and passes `npm run evals:check-free-route` (final results: claude.ai 28/30, Claude Desktop 28/30, ChatGPT 30/30; the gate requires at least 27/30 in claude.ai and ChatGPT).
+- **The staging browser check passes:** 5 of 5 read-only widget prompts in ChatGPT web, with no widget or `/mcp` console errors and all five screenshots saved.
+- **Rollback works:** staging is rolled back to its previous good version, smoke passes, then the release version is restored and smoke passes again.
+- **Production is released and verified:** after the review has no unresolved blocking finding and I approve the deploy, production runs version `0f33b9f2-710f-4b0e-b246-bb098e568ae3`; `npm run smoke:production` lists 32 tools and returns 12 summary rows; and the production connector returns monthly sales for 2025 (12 rows, total `7,589.95` across 21 orders) in Claude and ChatGPT.
+- **Proof I keep:** `VERIFICATION.md`, `RELEASE_CHECKLIST.md`, `REVIEW.md`, `CHANGELOG.md`, `evals/manual-pass.md`, `verification/oracle-results.md`, `verification/staging-tenancy-results.md`, `verification/browser/staging/`, `claude.png` and `chatgpt.png`.
+- Grade target: 9.5 out of 10, but any failed check means not done
 
-| | Development | Staging | Production |
-| --- | --- | --- | --- |
-| Mode | `development` (`test` maps here) | `staging` | `production` |
-| Worker | `learn-mcp-step-18-dev`, local only | `learn-mcp-step-18-staging` | `learn-mcp-step-18` |
-| D1 | local Miniflare | `learn-mcp-step-18-staging-auth` | `learn-mcp-step-18-auth` |
-| KV | local Miniflare | `learn-mcp-step-18-staging-settings` | `learn-mcp-step-18-settings` |
-| Queues | local simulated | `learn-mcp-step-18-staging-events`, `-order-imports`, `-order-imports-dlq` | `learn-mcp-step-18-events`, `-order-imports`, `-order-imports-dlq` |
-| Workflow | `learn-mcp-step-18-dev-sales-report` | `learn-mcp-step-18-staging-sales-report` | `learn-mcp-step-18-sales-report` |
-| Hyperdrive | local connection strings | `learn-mcp-step-18-staging-shared`, `-staging-enterprise` | `learn-mcp-step-18-shared`, `-enterprise` |
-| Neon branch | `step-18-dev` | `step-18-staging` | `step-18` |
+### What the AI may do
+- Without asking: read files, edit files in this step's folder, run the checks
+- Ask me first: install anything, change a database, publish anything, anything that costs money
+- Never: commit or push, show or copy passwords and keys, touch another step's folder
+- Stop and tell me if: a check fails twice in a row, or a change touches sign-in, money or another company's data
 
-All Worker secret values are distinct per environment and are never written in this file. They are set with `cf workers secrets update` by the learner.
+### The plan
+1. **Copy Step 17 into `step-18-deploy-and-test` and make the configuration mode-driven.** I kept one `cloudflare.config.ts` that returns complete development, staging and production configurations. Development is local only with local Miniflare resources and a `step-18-dev` Neon branch. Staging runs as `learn-mcp-step-18-staging` on its own D1, KV, Queues, Workflow, Hyperdrive configs, secrets and Neon branch `step-18-staging`. Production runs as `learn-mcp-step-18` with the same separate resources and Neon branch `step-18`. No binding or secret is shared between environments.
+2. **Use free `workers.dev` hostnames.** No custom domain was available, so I used the approved fallback: `https://learn-mcp-step-18.mariyam-dev.workers.dev/mcp` for production and `https://learn-mcp-step-18-staging.mariyam-dev.workers.dev/mcp` for staging. A custom domain later would change the token audience and require clients to reconnect.
+3. **Make operator scripts environment-aware.** `readLocalVar` reads `.dev.vars.<mode>` (development, staging, production) and falls back to `.dev.vars`. Scripts such as `migrate`, `seed:demo`, `verify:oracle`, `verify:tenancy`, `smoke-mcp` and `prepare-eval-token` now target an explicit environment. `.dev.vars*` files stay git-ignored; only `.dev.vars.example` with placeholders is committed.
+4. **Build the CI/CD pipeline in `.github/workflows/step-18-deploy.yml`.** Every push runs typecheck, the architecture check, Worker tests and database tests. A push to `main` builds staging once, deploys that artifact to staging, runs the live tenancy suite, oracle comparison and eval gate, then builds production once and waits for an authorized reviewer in the GitHub `production` environment. Only then does it deploy production.
+5. **Add the live verification tooling.** I added `verify:tenancy`, made `verify:oracle` and `smoke-mcp` environment-aware, and added `eval:token` so CI mints a fresh 30-minute read-only staging token instead of storing a long-lived `EVAL_MCP_TOKEN` secret. The token needs `STAGING_BETTER_AUTH_SECRET` to decrypt the staging D1 signing key; it is never printed or written to a tracked file.
+6. **Add the free-route eval gate.** Because I had no Anthropic API credits, CI runs `npm run evals:check-free-route` when `ANTHROPIC_API_KEY` is unset. It checks the committed 30-prompt manual pass in `evals/manual-pass.md`, the failure notes and the free-route reason in `NOTES.md`. When the API key is set, the workflow still runs the automated `npm run evals -- --min-pass-rate 0.9` gate. Either gate blocks production.
+7. **Write the release rules and evidence.** I wrote `REVIEW.md` with the rules every release is reviewed against, `RELEASE_CHECKLIST.md` with the staging gate, approval, rollback and post-deploy checklist, and `CHANGELOG.md` with release `0.1.1`. I updated `VERIFICATION.md` for the four levels of verification and the release commit.
+8. **Run the staging gate and rehearse rollback before production.** On `0ee109f`, CI passed tests, built staging, deployed staging version `12daf2af-a15f-415f-8d6d-fb682eb57e54`, passed tenancy 6/6, oracle 12/12 and the free-route eval check, and built production. I then rolled staging back to `8e5d6c81-01ae-4387-b3e3-e110f4f1c866`, ran `npm run smoke:staging` (32 tools, 12 summary rows), restored `12daf2af-…`, and ran smoke again (32 tools, 12 summary rows).
+9. **Review the release and approve production.** The review of `0ee109f` found 0 blocking findings. I accepted important finding F1 with a follow-up plan for the next release (add a compact text fallback to `describe_schema` and `list_company_members` because claude.ai and Claude Desktop did not pass `structuredContent` to the model) and accepted minor findings F2 and F3 as documented limitations. I fixed the changelog wording in F4. I approved production for `0ee109f`; CI deployed version `0f33b9f2-710f-4b0e-b246-bb098e568ae3` (deployment `b7760fdd-2490-407d-b044-28740acc7b2c`, 2026-12-27T11:41:25Z) at 100%, with previous version `333e863d-3aeb-467a-aab3-2dfcdb3df224` available for rollback.
+10. **Verify production and test the clients.** I created production sign-in accounts, seeded the production sign-in company `Karachi Mehfil's company` (`UDAx6cgLfa1I3CepuyZuBwlelLVkCy9q`) from `demo-stockroom` (7 customers, 8 products, 21 orders, 63 order items), and added the two insert-only verification identities for Company A and Company B to production D1 so the release checks could run. `npm run smoke:production` passed (32 tools, 12 summary rows). I then connected the production `/mcp` URL in Claude and ChatGPT, asked `Show me monthly sales for 2025`, and saved the results as `claude.png` and `chatgpt.png`.
+11. **Record the release.** I updated `VERIFICATION.md`, `NOTES.md`, `CHANGELOG.md`, `RELEASE_CHECKLIST.md` and `REVIEW.md` with the production deployment, smoke result and client-check verification.
 
-## Evidence on staging
+### Problems and fixes
+- **Which model I used:** I built and verified the step with **DeepSeek V4.1 Flash 1214 Free** in OpenCode as the coding agent, and ran the production client check in **Claude (Sonnet 5.6 Medium)** and **ChatGPT**.
+- **Dropped confirmation fallback text before release:** the Step 18 copy had lost the "Ask the user to confirm this summary" instruction and token from the confirmation fallback in `src/confirmations.ts`, along with its assertions in `test/confirmations.test.ts`. I restored both from Step 17 before staging was built and reran typecheck, architecture check, Worker tests and database tests; all passed.
+- **Database tests initially did not run:** `npm run test:db` failed because Docker Desktop was stopped. I started Docker Desktop and reran it; 144 tests passed in 9 files.
+- **No Anthropic API credits:** the automated eval run could not be used, so I chose the approved free-route gate and completed the 30-prompt manual pass across claude.ai, Claude Desktop and ChatGPT. In claude.ai and Claude Desktop, rows 1 (`describe_schema`) and 14 (`list_company_members`) failed because the model received only the short count text and not the details in `structuredContent`; the final pass was 28/30 in each. ChatGPT failed rows 9 (`subscribe_events`) and 30 (`approve_report`) on the first pass and passed both on retry, finishing 30/30. The free-route gate passed. The manual pass also performed writes the walkthrough asked me to decline (playbook and settings updates, two October imports that added two 2026-10-20 orders, and two 2025 reports started and published); I rechecked staging afterwards and tenancy 6/6, oracle 12/12 and smoke still passed.
+- **Staging browser driver deviation:** the browser check ran in ChatGPT web in Chrome rather than the planned claude.ai driver. All five read-only widget prompts passed, with only ChatGPT host-page console messages and no widget or `/mcp` errors. I recorded this as accepted minor finding F3; claude.ai widget rendering is covered by the manual pass and the production client check.
+- **Production smoke failed with `invalid tag`:** `npm run smoke:production` reached the token minting step but failed because the `BETTER_AUTH_SECRET` in `.dev.vars.production` did not match the production Worker's secret. I updated the local value to the exact production Worker secret by hand (without printing or sharing it). The next run reached the server but returned HTTP 403 because production D1 had no Company A verification identity; I seeded the insert-only verification identities for Company A and Company B, after which smoke passed with 32 tools and 12 summary rows.
+- **Production sign-in company had no sales data:** after I created the production account, `Karachi Mehfil's company` (`UDAx6cgLfa1I3CepuyZuBwlelLVkCy9q`) had no business rows. I seeded it from `demo-stockroom` and confirmed through the production `/mcp` endpoint that a 2025 monthly sales call returned 12 rows and `list_orders` returned orders before running the client checks.
 
-- `npm run verify:tenancy -- --env staging`: 6/6 live cross-tenant checks passed, saved in `verification/staging-tenancy-results.md` (rerun 2026-12-26 against staging version `8e5d6c81-01ae-4387-b3e3-e110f4f1c866`).
-- `npm run verify:oracle -- --env staging`: 12/12 oracle cases passed with the expected-to-fail control caught, saved in `verification/oracle-results.md` (rerun 2026-12-26 against staging version `8e5d6c81-01ae-4387-b3e3-e110f4f1c866` on clean staging seed data: 21 orders, 2025 total 7589.95).
-- `npm run smoke:staging`: listed 32 tools and returned 12 summary rows (rerun 2026-12-26 after deploying staging version `8e5d6c81-01ae-4387-b3e3-e110f4f1c866`).
-- Local verification on 2026-12-26: `npm run typecheck` passed; `bash scripts/check-architecture.sh` passed all rules; `npm run test:worker` passed 199 tests in 25 files plus 1 and 3 workflow tests. Database tests: `npm run test:db` passed 144 tests in 9 files on 2026-12-26 (includes the free-route eval gate tests).
-
-## Plan and review approvals
-
-- The learner approved `plan.md`'s CI token addendum and the release review rules in `REVIEW.md` on 2026-12-26. The addendum replaces a stored `EVAL_MCP_TOKEN` GitHub secret with a short-lived 30-minute read-only staging token minted per CI run by `npm run eval:token`, adding `STAGING_BETTER_AUTH_SECRET` as a GitHub Actions secret.
-- The learner chose the **free route** for evals because **no Anthropic API credits were available** for the automated eval run. `npm run evals` remains in the repo and the workflow still runs it when `ANTHROPIC_API_KEY` is set; with no key, CI's eval gate runs `npm run evals:check-free-route` against the manual pass evidence in `evals/manual-pass.md` and this note.
-
-## CI/CD and GitHub setup
-
-- Workflow: `.github/workflows/step-18-deploy.yml`.
-- GitHub Actions secrets needed on the free route: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STAGING_BETTER_AUTH_SECRET`. Leave `ANTHROPIC_API_KEY` unset so the free-route manual evidence gate runs (a placeholder value would make the automated eval run and fail). Add `ANTHROPIC_API_KEY` only if API credits become available.
-- GitHub `production` environment: required reviewers configured by the learner on 2026-12-27.
-- Status: complete (2026-12-27). The learner configured `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STAGING_BETTER_AUTH_SECRET` and the `production` required reviewers. `ANTHROPIC_API_KEY` stays unset for the free route.
-
-## Release evidence (to complete)
-
-- Staging browser test user (staging-only account created by the learner): `mariyamasif.dev@gmail.com`, added as admin of `demo-stockroom` in staging on 2026-12-26. Staging runs version `8e5d6c81-01ae-4387-b3e3-e110f4f1c866`.
-- Staging browser check (`verification/browser/staging-checklist.md`, screenshots in `verification/browser/staging/`): passed 5 of 5 read-only widget prompts on 2026-12-26 in **ChatGPT web in Chrome** (deviation from the planned claude.ai driver); no widget or `/mcp` console errors, only ChatGPT host-page console messages. The five screenshots are saved as `staging-01-monthly-sales-2025.png` through `staging-05-orders-empty-2020.png`. claude.ai widget rendering remains covered by the manual pass.
-- Manual cross-client test plan and walkthrough: `evals/manual-pass.md` covers all 30 model-selectable tools (one prompt each) and all four widget resources across claude.ai, Claude Desktop and ChatGPT. The remaining two registered tools are app-only `create_order` (invoked by the OrderForm widget after the human presses Create order) and the `confirm_action` fallback used only when a client has no elicitation. TaskStatus could not be rendered because the tested clients do not support MCP Tasks; row 28 records the documented fallback. The separate Level 3 browser checklist is `verification/browser/checklist.md` (five staging widget prompts).
-- Manual 30-prompt cross-client pass (`evals/manual-pass.md`) in claude.ai web, Claude Desktop and ChatGPT web: **complete on 2026-12-27.** claude.ai and Claude Desktop final passes 28 of 30 (rows 1 and 14 failed); ChatGPT first-pass 28 of 30 and final 30 of 30 (rows 9 and 30 failed first pass and passed on retry). Row 22 `view-draft-order` passed in all three clients on 2026-12-27 once the draft had been cleared (claude.ai and Claude Desktop: draft empty; ChatGPT: empty Draft order table). `npm run evals:check-free-route` passed (30/30 rows; final passes claude.ai 28/30, ChatGPT 30/30, Claude Desktop 28/30; at least 27/30 in claude.ai and ChatGPT).
-  - claude.ai and Claude Desktop failures: `describe_schema` (row 1) and `list_company_members` (row 14) returned only a count line in text (`The shared sales schema has 18 tables...`, `Your company has 2 member(s).`); the model said the details in `structuredContent` did not reach it. ChatGPT received and used the structured details. No retry was recorded. Suggested fix (not applied): add a compact text fallback to those tool responses for clients that do not pass `structuredContent`.
-  - ChatGPT retries: row 9 `subscribe_events` first said it could not access an event trigger; rephrasing as "Subscribe me to order-created events" subscribed (suggest naming `order.created` in the tool description). Row 30 `approve_report` had its first confirmation blocked during processing; the retry published the report.
-  - Deviations: rows 26, 29 and 30 checked/approved the import and reports created earlier in this pass instead of the table's example UUIDs; row 28 hit the documented no-MCP-Tasks fallback (TaskStatus widget unavailable in both clients).
-  - Staging data changed during the pass (writes the walkthrough asked to decline were completed): playbook updated (Q4 target 250000 PKR and sign-off steps), company settings changed to PKR with July fiscal year, two October restock imports queued and completed (adding two 2026-10-20 orders, so staging orders went from 21 to 23; ChatGPT import `1a3d79c1-5aed-4441-801a-0213f55e142d`, claude.ai import `70009246-9cff-4bc5-86be-ac830b912996`), and two 2025 sales reports started and approved/published (`1421f5be-dffd-4eff-bffb-d36c8a9e1db2` and `3ea490fc-2846-4090-8cd5-c213883d3641`). Invitation was denied and policy document was not saved.
-  - After the pass on 2026-12-27, staging was rechecked: `npm run verify:oracle -- --env staging` passed 12/12 (2025 totals still 7589.95), `npm run verify:tenancy -- --env staging` passed 6/6 (orders count now 23), and `npm run smoke:staging` passed (32 tools, 12 summary rows). Staging is no longer on pristine seed data.
-- Production screenshots `claude.png` and `chatgpt.png` in this step folder: _pending_
-- `VERIFICATION.md` updated for the released commit: _pending commit hash_
-- Release reviewed against the approved `REVIEW.md` rules with no blocking finding: _pending_
-- Production deploy approved and smoke test passed: _pending_
-- Rollback practiced on staging and evidence recorded: _pending_
-
-## Practice questions
-
-_Practice: pending; write your answers on one line here before opening the answers in the step README._
-
-## Project defence
-
-_Link to the up-to-five-minute recording: pending._
-
-## Reflection
-
-_What I learned: pending (write in your own words)._
-
-_What was hard and how I got past it: pending (write in your own words)._
-
-_What I will learn next on my own: pending (write in your own words)._
+### Done by hand or skipped
+- **Done by hand:**
+  - I created the Neon branches and databases, the Cloudflare D1, KV, Queues, Workflow and Hyperdrive resources, and the production sign-in accounts; I filled the git-ignored `.dev.vars.*` files and set the deployed Worker secrets with `cf workers secrets update` in my own terminal, so no secret value was pasted into chat or committed.
+  - I configured the GitHub Actions secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STAGING_BETTER_AUTH_SECRET`), left `ANTHROPIC_API_KEY` unset for the free route, and enabled the `production` environment reviewer.
+  - I completed the 30-prompt manual pass in claude.ai, Claude Desktop and ChatGPT, ran the staging browser check in ChatGPT web, approved production after reading the review, and signed in to the production connector in Claude and ChatGPT to run `Show me monthly sales for 2025` and capture `claude.png` and `chatgpt.png`.
+- **Skipped or deferred:**
+  - **Custom domain:** skipped because no custom domain was available; I used the approved free `workers.dev` hostnames for staging and production.
+  - **Automated Anthropic API eval run:** skipped because no Anthropic API credits were available; the free-route manual evidence gate ran in its place, while the workflow still supports the automated gate when `ANTHROPIC_API_KEY` is set.
+  - **Gradual rollout:** optional and skipped; CI deployed 100% of production traffic to the approved version, with the previous version kept for rollback.
+  - **Production rollback drill:** not run; I rehearsed rollback on staging only and kept the production rollback command and previous version ID in `RELEASE_CHECKLIST.md`.
+  - **TaskStatus widget rendering:** unverified because claude.ai and ChatGPT do not advertise MCP Tasks in this test; the documented `start_sales_report` fallback was recorded as accepted minor finding F2.

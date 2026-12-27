@@ -1,6 +1,6 @@
 # Release review rules
 
-**Status: APPROVED by the learner on December 26, 2026.** These rules are the policy every release is reviewed against before the learner approves production. The release review itself has not been completed yet (see [Release review](#release-review)).
+**Status: APPROVED by the learner on December 26, 2026.** These rules are the policy every release is reviewed against before the learner approves production. The release review for commit `0ee109f` (CI run [52100002726](https://github.com/Mariyam-Asif/learn-mcp/actions/runs/52100002726)) was completed on December 27, 2026; the learner explicitly accepted important finding F1 with its follow-up plan and approved production on December 27, 2026 (see [Release review](#release-review)).
 
 This is the policy every release is reviewed against before the learner approves production. It turns the step 18 prompt's rules into checks with evidence. A review finding must be marked **blocking**, **important** or **minor**. No production deploy happens while any **blocking** finding or required check is unresolved. Fixes rerun the affected checks and update the release evidence before the review is repeated.
 
@@ -80,28 +80,32 @@ Process:
 
 ## Release review
 
-**Status: not started.** The rules above were approved by the learner on December 26, 2026. Complete this section during the release review, before approving the production deploy.
+**Status: review completed on December 27, 2026 for release commit `0ee109f` ([CI run 52100002726](https://github.com/Mariyam-Asif/learn-mcp/actions/runs/52100002726)); the learner accepted important finding F1 with its follow-up plan and approved production on December 27, 2026.** The rules above were approved by the learner on December 26, 2026.
 
 | Item | Evidence (commit, file, run) | Result |
 | --- | --- | --- |
-| Approved plan and addenda | | |
-| Tenant isolation and permissions | | |
-| Secrets and environment separation | | |
-| Architecture check | | |
-| Tool schemas, descriptions, annotations | | |
-| `VERIFICATION.md` matches released commit | | |
-| CI staging gate (tenancy, oracle, evals) | | |
-| Browser check on staging | | |
-| Rollback rehearsed on staging | | |
+| Approved plan and addenda | [plan.md](plan.md) and its approved addendum (free `workers.dev` hostnames; CI-minted 30-minute read-only staging token; free-route eval gate). `0ee109f` changes only `.github/workflows/step-18-deploy.yml` and `step-18-deploy-and-test/`. `step-18-deploy-and-test/README.md` is byte-identical to its parent (it was later updated upstream in merge `a58655f`, which changes no Step 18 code). Step 18 source changes from Step 17 are limited to environment/resource names, env-aware queue and Workflow names, the new Step 18 scripts and configuration; the unintended `src/confirmations.ts` / `test/confirmations.test.ts` divergence was restored before staging was built. | Pass |
+| Tenant isolation and permissions | CI staging gate at 2026-12-27T11:17:03Z: live cross-tenant suite 6/6 against release staging version `12daf2af-a15f-415f-8d6d-fb682eb57e54` (unauthenticated 401; Company A own data; Company B zero rows with no leaked markers; clear empty messages; admin-only member list refused to Company B member with 403; injected `orgId` rejected by input validation). Oracle case 12 also ran as Company B and saw no Company A data. CI worker and database tenancy tests passed. `cloudflare.config.ts` keeps staging and production D1, KV, Hyperdrive, Queues, Workflow names and Worker names separate; no tenant ID is a tool input. | Pass |
+| Secrets and environment separation | `cloudflare.config.ts` has `bindings.secret()` for `BETTER_AUTH_SECRET` and `CONFIRMATION_HMAC_KEY`, no secret values; only `.dev.vars.example` and `.env.example` are tracked and hold placeholders; secret scan of `0ee109f` found only placeholder examples and local test fixtures; no `.dev.vars*`, `.env`, `hyperdrive*.json`, `node_modules` or `.cloudflare` is tracked. Worker secrets are per-environment and set by the learner. CI uses GitHub Actions secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `STAGING_BETTER_AUTH_SECRET`); `ANTHROPIC_API_KEY` is unset on the free route. CI mints a short-lived read-only staging token into `$GITHUB_ENV` only (job step "Prepare the staging eval token" passed; token is never printed or committed). | Pass |
+| Architecture check | CI `tests` job step "Architecture boundaries check" passed on `0ee109f`; local `bash scripts/check-architecture.sh` passed 19 of 19 checks. The check is a text search tripwire (it cannot prove aliases, dynamic imports, SQL filters, RLS enabled, configuration or history). `ARCHITECTURE.md` was not changed. | Pass |
+| Tool schemas, descriptions, annotations | Step 18 source diff from Step 17 changes no tool name, description, input/output schema or annotation; all `src` differences are environment/resource naming and env-aware telemetry. Zod 4 `z.object(...)` schemas, structured content beside text summaries and honest annotations remain from Step 17. Smoke listed 32 tools; the 30-prompt manual cross-client pass covers all 30 model-selectable tools and all four widget resources (with the TaskStatus limitation below). Free-route evidence gate passed in CI and locally. Findings F1 and F2 below. | Pass with findings F1, F2 |
+| `VERIFICATION.md` matches released commit | [VERIFICATION.md](VERIFICATION.md) names release commit `0ee109f` and CI run 52100002726, date 2026-12-27, all four levels and the rollback evidence. Evidence files `verification/oracle-results.md`, `verification/staging-tenancy-results.md`, `verification/browser/staging/*.png` and `evals/manual-pass.md` exist and match the report. The two run logs were rerun after CI and record the release staging version `12daf2af-…`. | Pass |
+| CI staging gate (tenancy, oracle, evals) | [Run 52100002726](https://github.com/Mariyam-Asif/learn-mcp/actions/runs/52100002726) on `0ee109f`: `Typecheck, architecture check and tests`, `Build staging (once)`, `Deploy staging`, `Staging eval gate` (tenancy 6/6, oracle 12/12, free-route manual evidence check passed; automated API eval skipped because no key) and `Build production (once)` all succeeded. Production build used mode `production` and was uploaded as its own artifact; staging and production were built separately. `Deploy production (manual approval)` succeeded after the learner's approval (11:41:04Z-11:41:30Z), deploying production version `0f33b9f2-710f-4b0e-b246-bb098e568ae3`. | Pass |
+| Browser check on staging | [verification/browser/staging-checklist.md](verification/browser/staging-checklist.md) records 5 of 5 widget prompts passed on 2026-12-26 in ChatGPT web in Chrome against staging version `8e5d6c81-…` built from the same Step 18 source (no source/config file changed after that build), with exact figures, console findings and five screenshots. Deviation from the planned claude.ai driver is documented; claude.ai widget rendering is covered by the manual pass. Finding F3 below. | Pass with minor finding F3 |
+| Rollback rehearsed on staging | 2026-12-27: rolled staging from release version `12daf2af-a15f-415f-8d6d-fb682eb57e54` back to previous good version `8e5d6c81-01ae-4387-b3e3-e110f4f1c866` at 100% (deployment `49edad19-e7f2-456f-8524-ca3be8772708`), smoke passed (32 tools, 12 summary rows); restored `12daf2af-…` at 100% (deployment `17583fe3-9a9e-4115-8b6a-8b6d96242b9e`), smoke passed (32 tools, 12 summary rows). Recorded in [VERIFICATION.md](VERIFICATION.md) and [NOTES.md](NOTES.md). | Pass |
 
 ### Findings
 
 | # | Level | Finding | Evidence | Status |
 | --- | --- | --- | --- | --- |
-| | | None yet — review not started. | | |
+| F1 | **Important** | Two prompts fail in claude.ai and Claude Desktop because `describe_schema` and `list_company_members` return their details only in `structuredContent`, which those clients did not pass to the model. The models received only the short count text and said the details did not reach them. This is a real client-facing gap, not an isolation or safety risk; the free-route gate still passed with 28/30 final passes in each of claude.ai and Claude Desktop and 30/30 in ChatGPT (threshold 27/30). | `evals/manual-pass.md` rows 1 and 14 and Summary; `src/sales.ts` line 190; `src/company.ts` line 172; `NOTES.md` manual pass failure notes. | **Accepted by the learner on 2026-12-27** with the follow-up plan: add a compact text fallback listing the schema tables/keys and member names/roles/emails to each tool's `content` text in the next release, then rerun rows 1 and 14 in claude.ai and Claude Desktop. |
+| F2 | Minor | TaskStatus widget rendering is unverified in a real client because claude.ai and ChatGPT do not advertise MCP Tasks in this test. Row 28 recorded the documented fallback (`start_sales_report`) instead of rendering the widget. | `evals/manual-pass.md` row 28, Summary; `NOTES.md` manual test plan coverage note. | Accepted as a client-support limitation — revisit when the target clients support MCP Tasks. |
+| F3 | Minor | Staging browser check was run in ChatGPT web in Chrome instead of the planned claude.ai driver, and on staging version `8e5d6c81-…` built from the same source before the release commit's CI redeploy. No source or configuration file changed after that build; claude.ai widget rendering is covered by the manual pass. | `verification/browser/staging-checklist.md` results; file timestamps and source diff; [VERIFICATION.md](VERIFICATION.md) Level 3. | Accepted deviation — documented in the checklist and notes; does not block. |
+| F4 | Minor | The changelog said the package version would change at the release commit, but `package.json` stays `0.1.0` while the release is labelled `0.1.1`. | `CHANGELOG.md` release entry; `package.json` line 3. | Fixed in the evidence update — release label clarified as `0.1.1` with package metadata kept at `0.1.0` for step consistency. |
 
 ### Outcome
 
-- **Blocking findings open:** not reviewed yet
-- **Important findings open:** not reviewed yet
-- **Production release approved:** no (pending learner approval of these rules and the review)
+- **Blocking findings open:** 0
+- **Important findings open:** 0 — F1 explicitly accepted by the learner on 2026-12-27 with the follow-up plan recorded above
+- **Minor findings open:** none; F2/F3 documented and accepted as limitations, F4 fixed
+- **Production release approved:** yes — the learner accepted F1 with its follow-up plan and approved production for commit `0ee109f` on 2026-12-27; deployed through run 52100002726 as production version `0f33b9f2-710f-4b0e-b246-bb098e568ae3` (deployment `b7760fdd-2490-407d-b044-28740acc7b2c`) on 2026-12-27T11:41:25Z

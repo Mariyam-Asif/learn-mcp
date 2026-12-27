@@ -18,11 +18,11 @@ All notable changes to the Stockroom sales assistant server are recorded here. E
 - Operator scripts and the Worker telemetry read the active environment's queue and Workflow names from bindings, so staging and production never share a queue consumer or Workflow name.
 - `readLocalVar` selects `.dev.vars.<mode>` (development, staging, production) and falls back to `.dev.vars`.
 
-## Step 18 release (planned)
+## Step 18 release (2026-12-27)
 
-- **Version:** `0.1.1` (package remains `0.1.0` until the release commit; tag the commit `step-18-done` after approval)
-- **Release commit:** fill in the short hash when the release commit is created
-- **Status:** staging browser check (5/5, ChatGPT web), oracle comparison (12/12), live cross-tenant suite (6/6) and the 30-prompt manual cross-client pass (claude.ai 28/30, Claude Desktop 28/30, ChatGPT 30/30 final; free-route gate passed) are complete on staging; awaiting release commit, CI staging gate, release review, staging rollback rehearsal and production approval
+- **Version:** `0.1.1` release label (package metadata stays `0.1.0` to match the bootcamp step; tag the commit `step-18-done` after approval)
+- **Release commit:** `0ee109f` (`step-18: add deploy pipeline and release evidence`), tested in [CI run 52100002726](https://github.com/Mariyam-Asif/learn-mcp/actions/runs/52100002726). A later upstream merge `a58655f` changed only bootcamp documentation, not Step 18 code.
+- **Status:** released to production on 2026-12-27. CI staging gate passed (tests, separate staging and production builds, staging deploy, tenancy 6/6, oracle 12/12, free-route eval check), staging rollback was rehearsed and the release version restored, the release review was completed with important finding F1 explicitly accepted by the learner with a follow-up plan, and production deploy was approved and succeeded as version `0f33b9f2-710f-4b0e-b246-bb098e568ae3` (deployment `b7760fdd-2490-407d-b044-28740acc7b2c`, 2026-12-27T11:41:25Z). Production smoke test passed on 2026-12-27 (`npm run smoke:production`: 32 tools, 12 summary rows), and the production client check passed in claude.ai/Claude Desktop and ChatGPT with screenshots saved as `claude.png` and `chatgpt.png` (recorded in `VERIFICATION.md` and `NOTES.md`).
 
 ### Added
 
@@ -30,4 +30,7 @@ All notable changes to the Stockroom sales assistant server are recorded here. E
 
 ### Verified
 
-- Staging evidence completed before the release commit (2026-12-26/27): typecheck, architecture check, Worker tests (203), database tests (144), live cross-tenant suite 6/6, oracle comparison 12/12 with control caught, browser check 5/5, manual cross-client pass and free-route eval gate passed. The CI staging gate and release review are still to run for the release commit.
+- Staging evidence completed on 2026-12-26/27: typecheck, architecture check, Worker tests (203), database tests (144), live cross-tenant suite 6/6, oracle comparison 12/12 with control caught, browser check 5/5, manual cross-client pass (claude.ai 28/30, Claude Desktop 28/30, ChatGPT 30/30 final) and free-route eval gate passed.
+- CI staging gate passed for `0ee109f` on 2026-12-27: tests, build staging once, deploy staging (version `12daf2af-a15f-415f-8d6d-fb682eb57e54`), tenancy 6/6, oracle 12/12, free-route manual evidence check, build production once, and, after manual approval, production deploy succeeded (version `0f33b9f2-710f-4b0e-b246-bb098e568ae3`).
+- Staging rollback rehearsal on 2026-12-27: rolled back from `12daf2af-…` to previous good version `8e5d6c81-…`, smoke passed, restored `12daf2af-…`, smoke passed again. Production was not changed by the rehearsal; it was released separately after approval.
+- Production verification on 2026-12-27: `npm run smoke:production` passed (32 tools, 12 summary rows for Company A), and one read-only monthly sales prompt in both claude.ai/Claude Desktop and ChatGPT returned 12 rows totalling 7,589.95, with screenshots saved as `claude.png` and `chatgpt.png`.

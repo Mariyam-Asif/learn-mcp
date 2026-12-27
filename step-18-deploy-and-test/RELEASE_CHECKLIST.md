@@ -16,30 +16,30 @@ The custom-domain item in the step overview is deferred: the learner has no cust
 
 ## 1. Before you build the release
 
-- [ ] Choose the version and write its entry in [CHANGELOG.md](CHANGELOG.md) (date, what changed, anything clients must do). Fill in the commit hash when the release commit is created.
-- [ ] Confirm the diff contains only what [plan.md](plan.md) (including any approved revision) and [REVIEW.md](REVIEW.md) allow. Any change outside the plan has its own approved revision first.
-- [ ] Confirm no secret, connection string, token or `.dev.vars*` file is staged. `.dev.vars.example` holds placeholders only.
-- [ ] If a database migration is part of the release, use expand, then deploy, then contract: run the backward-compatible migration before deploying code that needs it, and remove old columns or tables in a later release. Review the migration on staging first.
-- [ ] If a Worker secret changes, update it with `npx cf workers secrets update <NAME> --worker <worker>` per environment in your own terminal. A secret change creates a new Worker version; note the version ID for rollback.
+- [x] Choose the version and write its entry in [CHANGELOG.md](CHANGELOG.md) (date, what changed, anything clients must do). Fill in the commit hash when the release commit is created. (Release label `0.1.1`; code commit `0ee109f`.)
+- [x] Confirm the diff contains only what [plan.md](plan.md) (including any approved revision) and [REVIEW.md](REVIEW.md) allow. Any change outside the plan has its own approved revision first. (`0ee109f` changes only `.github/workflows/step-18-deploy.yml` and `step-18-deploy-and-test/`.)
+- [x] Confirm no secret, connection string, token or `.dev.vars*` file is staged. `.dev.vars.example` holds placeholders only. (Scanned `0ee109f`; only placeholder examples and local test fixtures.)
+- [x] If a database migration is part of the release, use expand, then deploy, then contract: run the backward-compatible migration before deploying code that needs it, and remove old columns or tables in a later release. Review the migration on staging first. (No new migration in this release; the Step 17 migrations are unchanged.)
+- [x] If a Worker secret changes, update it with `npx cf workers secrets update <NAME> --worker <worker>` per environment in your own terminal. A secret change creates a new Worker version; note the version ID for rollback. (No Worker secret changed for this release; per-environment secrets were set during Step 18 setup.)
 
 ## 2. Staging gate (same commit that will go to production)
 
-- [ ] CI `tests` job is green on the commit: typecheck, architecture check, Worker tests and database tests.
-- [ ] Staging deploy succeeds from that commit's Build Output.
-- [ ] Live cross-tenant suite passes against staging: `npm run verify:tenancy -- --env staging` (6 of 6 checks). The result is saved in `verification/staging-tenancy-results.md`.
-- [ ] Oracle comparison passes against staging on clean seed data: `npm run verify:oracle -- --env staging` (12 of 12 cases). The result is saved in `verification/oracle-results.md`.
-- [ ] Eval gate passes against staging: either `npm run evals -- --min-pass-rate 0.9` (27 of 30 or better, when `ANTHROPIC_API_KEY` is set) or, on the free route with no Anthropic API credits, the committed 30-prompt manual pass makes `npm run evals:check-free-route` pass (all 30 rows recorded in claude.ai and ChatGPT with at least 27/30 final passes in each, and the reason in `NOTES.md`). With no API credits, use the class free route: run all 30 prompts by hand in both clients, record first-pass and final results, and write the reason in `NOTES.md`. The gate is red until one of those is done.
-- [ ] Browser check is rerun on staging against the same commit: `verification/browser/staging-checklist.md` completed, screenshots in `verification/browser/staging/`, console errors recorded.
-- [ ] Manual cross-client pass is up to date in `evals/manual-pass.md`: 30 prompts in claude.ai, Claude Desktop and ChatGPT, with first-pass and final results, widgets checked, and failures explained.
-- [ ] [VERIFICATION.md](VERIFICATION.md) is updated for the **commit being released** with all four levels: source code, automated tests, browser check, and oracle comparison. Record failures and what changed.
-- [ ] [REVIEW.md](REVIEW.md) has been approved by the learner and the release has been reviewed against it with **no unresolved blocking finding**. Every important or minor finding is either fixed or explicitly accepted with a reason.
+- [x] CI `tests` job is green on the commit: typecheck, architecture check, Worker tests and database tests. (Run 52100002726 on `0ee109f`, 2026-12-27.)
+- [x] Staging deploy succeeds from that commit's Build Output. (Staging version `12daf2af-a15f-415f-8d6d-fb682eb57e54`.)
+- [x] Live cross-tenant suite passes against staging: `npm run verify:tenancy -- --env staging` (6 of 6 checks). The result is saved in `verification/staging-tenancy-results.md`. (CI artifact 2026-12-27T11:17:03Z and local rerun 11:22:52Z.)
+- [x] Oracle comparison passes against staging on clean seed data: `npm run verify:oracle -- --env staging` (12 of 12 cases). The result is saved in `verification/oracle-results.md`. (CI artifact 2026-12-27T11:17:15Z and local rerun 11:22:07Z; 12/12, control caught; staging test data had been changed by the manual pass but 2025 figures were unchanged.)
+- [x] Eval gate passes against staging: either `npm run evals -- --min-pass-rate 0.9` (27 of 30 or better, when `ANTHROPIC_API_KEY` is set) or, on the free route with no Anthropic API credits, the committed 30-prompt manual pass makes `npm run evals:check-free-route` pass (all 30 rows recorded in claude.ai and ChatGPT with at least 27/30 final passes in each, and the reason in `NOTES.md`). With no API credits, use the class free route: run all 30 prompts by hand in both clients, record first-pass and final results, and write the reason in `NOTES.md`. The gate is red until one of those is done. (Free route: CI step "Check free-route manual eval evidence (no API key configured)" passed; local `npm run evals:check-free-route` passed: 30/30 rows; final claude.ai 28/30, Claude Desktop 28/30, ChatGPT 30/30; automated eval skipped because `ANTHROPIC_API_KEY` is unset.)
+- [x] Browser check is rerun on staging against the same commit: `verification/browser/staging-checklist.md` completed, screenshots in `verification/browser/staging/`, console errors recorded. (Passed 5/5 on 2026-12-26 in ChatGPT web; same Step 18 source as the release commit, built as staging version `8e5d6c81-…`; driver deviation documented in `REVIEW.md` finding F3.)
+- [x] Manual cross-client pass is up to date in `evals/manual-pass.md`: 30 prompts in claude.ai, Claude Desktop and ChatGPT, with first-pass and final results, widgets checked, and failures explained. (Complete 2026-12-27; failures explained.)
+- [x] [VERIFICATION.md](VERIFICATION.md) is updated for the **commit being released** with all four levels: source code, automated tests, browser check, and oracle comparison. Record failures and what changed. (Updated for `0ee109f` and run 52100002726.)
+- [x] [REVIEW.md](REVIEW.md) has been approved by the learner and the release has been reviewed against it with **no unresolved blocking finding**. Every important or minor finding is either fixed or explicitly accepted with a reason. (Rules approved 2026-12-26; review completed 2026-12-27 with 0 blocking findings; important finding F1 explicitly accepted by the learner on 2026-12-27 with the follow-up plan; minor F2/F3 documented and accepted, F4 fixed.)
 
 ## 3. Approve and release production
 
-- [ ] Record the current production version ID before deploying, so rollback is one command away:
-  `npx cf workers deployments list --worker learn-mcp-step-18 --profile third-account`
-- [ ] In GitHub Actions, open the `Step 18 CI/CD` run for the release commit. The `Deploy staging`, `eval-gate` and `Build production (once)` jobs passed.
-- [ ] Approve the `Deploy production (manual approval)` job in the GitHub `production` environment. Only an authorized reviewer approves it; the pipeline does not deploy production on its own.
+- [x] Record the current production version ID before deploying, so rollback is one command away:
+  `npx cf workers deployments list --worker learn-mcp-step-18 --profile third-account` (Version `333e863d-3aeb-467a-aab3-2dfcdb3df224`, deployment `75c354c7-3877-4d5a-ad4f-7570f7fb9f1f`, 2026-12-25.)
+- [x] In GitHub Actions, open the `Step 18 CI/CD` run for the release commit. The `Deploy staging`, `eval-gate` and `Build production (once)` jobs passed. ([Run 52100002726](https://github.com/Mariyam-Asif/learn-mcp/actions/runs/52100002726) on `0ee109f`.)
+- [x] Approve the `Deploy production (manual approval)` job in the GitHub `production` environment. Only an authorized reviewer approves it; the pipeline does not deploy production on its own. (Approved by the learner on 2026-12-27; job succeeded 11:41:04Z-11:41:30Z; production version `0f33b9f2-710f-4b0e-b246-bb098e568ae3`, deployment `b7760fdd-2490-407d-b044-28740acc7b2c`.)
 - [ ] If the job or a check fails, do not approve production. Fix the cause, commit, and start a new run.
 
 ### Gradual rollout (optional, recommended for risky changes)
@@ -64,6 +64,8 @@ npx cf workers deployments create --worker learn-mcp-step-18 --strategy percenta
 For staging, use `--mode staging`, `--worker learn-mcp-step-18-staging`, and the staging build (`npm run build:staging`). Use a short soak time (at least 15 minutes per step) for a real production change; roll back at the first sign in section 5.
 
 ## 4. Rollback
+
+**Staging rehearsal done 2026-12-27:** rolled staging from release version `12daf2af-a15f-415f-8d6d-fb682eb57e54` (deployment `6576d6c9-e84a-4e17-920f-eb1f620157e9`) to previous good version `8e5d6c81-01ae-4387-b3e3-e110f4f1c866` at 100% (deployment `49edad19-e7f2-456f-8524-ca3be8772708`) at 11:24:52Z; `npm run smoke:staging` passed at 11:24:59Z (32 tools, 12 summary rows). Restored release version `12daf2af-…` at 100% (deployment `17583fe3-9a9e-4115-8b6a-8b6d96242b9e`) at 11:25:14Z; `npm run smoke:staging` passed again at 11:25:23Z (32 tools, 12 summary rows). Reason: release rehearsal; no follow-up fix was needed. Production was not touched.
 
 Rollback is a new deployment of the last good version, not a re-deploy from a laptop:
 
@@ -96,9 +98,9 @@ Watch for the first 15 minutes, then again after an hour, filtered to the exact 
 | Privacy | Audit records show only IDs, fixed names and counts | Any secret, token, email or tool argument appears |
 | Smoke test | `npm run smoke:production` (or the staging equivalent) lists tools and returns one read result | The smoke test fails |
 
-- [ ] Run the production smoke test right after deploy.
-- [ ] Sign in to the production connector once in claude.ai and once in ChatGPT, run at least one read prompt, and save the final screenshots as `claude.png` and `chatgpt.png` in this step folder.
-- [ ] Record the release in [CHANGELOG.md](CHANGELOG.md), in `NOTES.md`, and (if anything failed) in [VERIFICATION.md](VERIFICATION.md).
+- [x] Run the production smoke test right after deploy. (2026-12-27: `npm run smoke:production` passed on production version `0f33b9f2-710f-4b0e-b246-bb098e568ae3`; 32 tools listed; `get_sales_summary` returned 12 rows for Company A.)
+- [x] Sign in to the production connector once in claude.ai and once in ChatGPT, run at least one read prompt, and save the final screenshots as `claude.png` and `chatgpt.png` in this step folder. (2026-12-27: signed in as `Karachi Mehfil's company`; prompt "Show me monthly sales for 2025" returned 12 rows totalling 7,589.95 and rendered the sales chart in both clients; screenshots saved.)
+- [x] Record the release in [CHANGELOG.md](CHANGELOG.md), in `NOTES.md`, and (if anything failed) in [VERIFICATION.md](VERIFICATION.md).
 
 ## 6. Release record
 
@@ -106,12 +108,12 @@ Fill this table for each production release:
 
 | Field | Value |
 | --- | --- |
-| Version / changelog entry | |
-| Release commit (short hash) | |
-| Date and approver | |
-| Staging gate: tenancy / oracle / eval / browser | |
-| Production previous version ID | |
-| Production new version ID | |
-| Rollout (100% or gradual steps) | |
-| Post-deploy smoke and client check | |
-| Rollback rehearsed? (staging) | |
+| Version / changelog entry | `0.1.1` — Step 18 release ([CHANGELOG.md](CHANGELOG.md)) |
+| Release commit (short hash) | `0ee109f` ([CI run 52100002726](https://github.com/Mariyam-Asif/learn-mcp/actions/runs/52100002726); later upstream merge `a58655f` is documentation-only) |
+| Date and approver | Staging gate and review 2026-12-27; production approved by the learner and deployed 2026-12-27T11:41:25Z |
+| Staging gate: tenancy / oracle / eval / browser | Tenancy 6/6 (CI and local rerun, staging `12daf2af-…`); oracle 12/12 with control caught (CI and local rerun); eval free-route gate passed in CI and locally (30/30 rows; claude.ai 28/30, Claude Desktop 28/30, ChatGPT 30/30); browser 5/5 in ChatGPT web on 2026-12-26 (deviation documented; same source as release) |
+| Production previous version ID | `333e863d-3aeb-467a-aab3-2dfcdb3df224` (deployment `75c354c7-3877-4d5a-ad4f-7570f7fb9f1f`) |
+| Production new version ID | `0f33b9f2-710f-4b0e-b246-bb098e568ae3` (deployment `b7760fdd-2490-407d-b044-28740acc7b2c`, created 2026-12-27T11:41:25Z) |
+| Rollout (100% or gradual steps) | 100% CI deploy after manual approval of run 52100002726 (no gradual rollout) |
+| Post-deploy smoke and client check | Production deploy succeeded; `npm run smoke:production` passed on 2026-12-27 (32 tools listed; `get_sales_summary` returned 12 rows for Company A on version `0f33b9f2-710f-4b0e-b246-bb098e568ae3`); production connector check passed in claude.ai/Claude Desktop and ChatGPT with "Show me monthly sales for 2025" (12 rows, 7,589.95 total) and screenshots `claude.png` and `chatgpt.png` saved |
+| Rollback rehearsed? (staging) | Yes — 2026-12-27: `12daf2af-…` → `8e5d6c81-…` (deployment `49edad19…`), smoke passed; restored `12daf2af-…` (deployment `17583fe3…`), smoke passed |

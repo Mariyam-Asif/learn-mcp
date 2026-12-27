@@ -1,6 +1,6 @@
 # Live cross-tenant check results
 
-- Run at: 2026-12-27T08:52:49.735Z
+- Run at: 2026-12-27T11:22:52.751Z
 - Environment: staging
 - Deployed server: https://learn-mcp-step-18-staging.mariyam-dev.workers.dev/mcp
 - Test users: Company A (seed data) (admin, read-only token) and Company B (empty) (member, read-only token), signed in only through short-lived tokens minted from the deployed D1 signing key. Tokens and secrets are not written here.
